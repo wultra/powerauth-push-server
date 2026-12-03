@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- Added JaCoCo test coverage report to the Maven test workflow [(#1199)](https://github.com/wultra/powerauth-push-server/issues/1199)
-
 ### Fixed
 
 - Fixed build time in `/actuator/info` showing `1980-02-01` when built with Maven 3.10 or newer [(#1188)](https://github.com/wultra/powerauth-push-server/issues/1188)
