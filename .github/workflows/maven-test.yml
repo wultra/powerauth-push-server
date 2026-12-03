@@ -20,3 +20,27 @@ jobs:
     secrets: inherit
     with:
       java_version: 21
+# powerauth-push-client does not have tests yet, so no JaCoCo report is generated for it.
+      artifacts_path: |
+        powerauth-push-model/target/site/jacoco/
+        powerauth-push-server/target/site/jacoco/
+
+  coverage-summary:
+    needs: maven-tests
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test coverage summary calculations
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+      - name: Download coverage reports
+        uses: actions/download-artifact@v8
+        with:
+          name: maven-test-artifacts-${{ github.run_id }}
+          path: coverage-reports
+      - name: Publish coverage summary
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/coverage_summary.py coverage-reports
