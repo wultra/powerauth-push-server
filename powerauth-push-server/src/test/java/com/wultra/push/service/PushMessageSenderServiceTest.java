@@ -147,6 +147,25 @@ class PushMessageSenderServiceTest {
     }
 
     @Test
+    void testPendingReportedAsFailed() throws Exception {
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device()));
+        doAnswer(invocation -> {
+            final PushSendingCallback callback = invocation.getArgument(5);
+            callback.didFinishSendingMessage(PushSendingCallback.Result.PENDING, "QUOTA_EXCEEDED");
+            return null;
+        }).when(pushSendingWorker).sendMessageToFcm(any(), any(), any(), any(), anyString(), any());
+
+        final PushMessageSendResult result = (PushMessageSendResult) tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message("ext-1")));
+
+        assertEquals(List.of(PushMessageResult.builder()
+                .externalMessageId("ext-1")
+                .status(MessageStatus.FAILED)
+                .error(PushMessageError.builder().source(MessageErrorSource.FCM).code("QUOTA_EXCEEDED").build())
+                .build()), result.getMessages());
+        assertEquals(1, result.getFcm().getPending());
+    }
+
+    @Test
     void testApnsNotConfigured() throws Exception {
         final PushDeviceRegistrationEntity device = device();
         device.setPlatform(Platform.APNS);

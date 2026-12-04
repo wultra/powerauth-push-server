@@ -434,14 +434,11 @@ public class PushMessageSenderService {
             attempts.add(new DeliveryAttempt(PushSendingCallback.Result.FAILED, MessageErrorSource.INTERNAL, errorCode));
         }
 
-        // The message is sent if at least one device accepted it, pending if none did but some are pending, failed otherwise.
+        // The message is sent if at least one device accepted it, failed otherwise.
         private PushMessageResult toResult() {
             final PushMessageResult.PushMessageResultBuilder builder = PushMessageResult.builder().externalMessageId(externalMessageId);
             if (attempts.stream().anyMatch(attempt -> attempt.result() == PushSendingCallback.Result.OK)) {
                 return builder.status(MessageStatus.SENT).build();
-            }
-            if (attempts.stream().anyMatch(attempt -> attempt.result() == PushSendingCallback.Result.PENDING)) {
-                return builder.status(MessageStatus.PENDING).build();
             }
             final PushMessageError error = attempts.stream()
                     .findFirst()

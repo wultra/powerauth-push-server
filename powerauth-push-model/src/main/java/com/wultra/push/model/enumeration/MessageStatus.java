@@ -31,12 +31,6 @@ public enum MessageStatus {
     SENT,
 
     /**
-     * The message was not sent yet and remains pending.
-     */
-    @JsonProperty("pending")
-    PENDING,
-
-    /**
      * The message was not sent for any reason, including the case when no device was found for the user.
      */
     @JsonProperty("failed")
