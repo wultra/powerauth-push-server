@@ -38,6 +38,7 @@ import java.io.IOException;
 import java.io.StringWriter;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 
 /**
  * Service for converting FCM model classes.
@@ -59,24 +60,45 @@ public class FcmModelConverter {
      * @return FCM error code.
      */
     public MessagingErrorCode convertExceptionToErrorCode(RestClientException exception) {
+        final FcmErrorResponse response = parseErrorResponse(exception);
+        if (response == null || response.getMessagingErrorCode() == null) {
+            return MessagingErrorCode.INTERNAL;
+        }
+        return response.getMessagingErrorCode();
+    }
+
+    /**
+     * Convert Rest client exception to the error name reported by FCM. The FCM specific error code is preferred,
+     * the top-level status of the response (for example {@code PERMISSION_DENIED}) is used when the response has
+     * no FCM specific details.
+     *
+     * @param exception Rest client exception.
+     * @return Error name, {@code INTERNAL} when the response cannot be parsed or contains no error information.
+     */
+    public String convertExceptionToErrorName(RestClientException exception) {
+        final FcmErrorResponse response = parseErrorResponse(exception);
+        if (response == null) {
+            return MessagingErrorCode.INTERNAL.name();
+        }
+        if (response.getMessagingErrorCode() != null) {
+            return response.getMessagingErrorCode().name();
+        }
+        return Objects.requireNonNullElse(response.getStatus(), MessagingErrorCode.INTERNAL.name());
+    }
+
+    private FcmErrorResponse parseErrorResponse(RestClientException exception) {
         final FcmErrorResponse response = new FcmErrorResponse();
-        MessagingErrorCode code;
         try {
-            final String error = exception.getResponse();
-            final JsonParser parser = jsonFactory.createJsonParser(error);
+            final JsonParser parser = jsonFactory.createJsonParser(exception.getResponse());
             parser.parseAndClose(response);
             logger.debug("FCM messaging error code: {}", response.getMessagingErrorCode());
             logger.debug("FCM status: {}", response.getStatus());
             logger.debug("FCM error message: {}", response.getErrorMessage());
-            code = response.getMessagingErrorCode();
-            if (code == null) {
-                code = MessagingErrorCode.INTERNAL;
-            }
+            return response;
         } catch (IOException ex) {
             logger.error("Error occurred while parsing error response: {}", ex.getMessage(), ex);
-            code = MessagingErrorCode.INTERNAL;
+            return null;
         }
-        return code;
     }
 
     /**

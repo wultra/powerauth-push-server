@@ -81,7 +81,7 @@ public class PushSendingWorker {
     // Error codes reported in the send result when the push provider does not return its own code
     private static final String ERROR_INVALID_RESPONSE          = "INVALID_RESPONSE";
     private static final String ERROR_REQUEST_FAILED            = "REQUEST_FAILED";
-    private static final String ERROR_MISSING_TOKEN             = "MISSING_TOKEN";
+    static final String ERROR_MISSING_TOKEN             = "MISSING_TOKEN";
     private static final String ERROR_UNKNOWN                   = "UNKNOWN";
 
 
@@ -177,20 +177,21 @@ public class PushSendingWorker {
         final Consumer<Throwable> onError = Context.current().wrapConsumer(t -> {
             if (t instanceof final RestClientException restClientException) {
                 final MessagingErrorCode errorCode = fcmConverter.convertExceptionToErrorCode(restClientException);
-                logger.warn("action: sendMessageToFcm, state: failed, response: {}, error: {}, message: {}", restClientException.getResponse(), errorCode, t.getMessage());
+                final String errorName = fcmConverter.convertExceptionToErrorName(restClientException);
+                logger.warn("action: sendMessageToFcm, state: failed, response: {}, error: {}, message: {}", restClientException.getResponse(), errorName, t.getMessage());
                 switch (errorCode) {
                     case UNREGISTERED, INVALID_ARGUMENT -> {
-                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, errorCode.name());
+                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, errorName);
                         return;
                     }
                     case UNAVAILABLE, INTERNAL, QUOTA_EXCEEDED -> {
                         // TODO - implement throttling of messages, see:
                         // https://firebase.google.com/docs/cloud-messaging/admin/errors
-                        callback.didFinishSendingMessage(PushSendingCallback.Result.PENDING, errorCode.name());
+                        callback.didFinishSendingMessage(PushSendingCallback.Result.PENDING, errorName);
                         return;
                     }
                     default -> {
-                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, errorCode.name());
+                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, errorName);
                         return;
                     }
                 }

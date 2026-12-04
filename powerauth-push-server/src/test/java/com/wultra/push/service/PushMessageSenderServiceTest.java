@@ -34,6 +34,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -144,6 +145,80 @@ class PushMessageSenderServiceTest {
                 .error(PushMessageError.builder().source(MessageErrorSource.INTERNAL).code("APNS_ENVIRONMENT_MISMATCH").build())
                 .build()), result.getMessages());
         assertEquals(1, result.getApns().getFailed());
+    }
+
+    @Test
+    void testMultipleDevicesOneAccepted() throws Exception {
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device(), device()));
+        final int[] call = {0};
+        doAnswer(invocation -> {
+            final PushSendingCallback callback = invocation.getArgument(5);
+            if (call[0]++ == 0) {
+                callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, "INVALID_ARGUMENT");
+            } else {
+                callback.didFinishSendingMessage(PushSendingCallback.Result.OK);
+            }
+            return null;
+        }).when(pushSendingWorker).sendMessageToFcm(any(), any(), any(), any(), anyString(), any());
+
+        final PushMessageSendResult result = (PushMessageSendResult) tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message("ext-1")));
+
+        assertEquals(List.of(PushMessageResult.builder().externalMessageId("ext-1").status(MessageStatus.SENT).build()), result.getMessages());
+    }
+
+    @Test
+    void testMultipleDevicesAllFailed() throws Exception {
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device(), device()));
+        doAnswer(invocation -> {
+            final PushSendingCallback callback = invocation.getArgument(5);
+            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, "INVALID_ARGUMENT");
+            return null;
+        }).when(pushSendingWorker).sendMessageToFcm(any(), any(), any(), any(), anyString(), any());
+
+        final PushMessageSendResult result = (PushMessageSendResult) tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message("ext-1")));
+
+        assertEquals(List.of(PushMessageResult.builder()
+                .externalMessageId("ext-1")
+                .status(MessageStatus.FAILED)
+                .error(PushMessageError.builder().source(MessageErrorSource.FCM).code("INVALID_ARGUMENT").build())
+                .build()), result.getMessages());
+    }
+
+    @Test
+    void testMissingTokenIsInternalError() throws Exception {
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device()));
+        doAnswer(invocation -> {
+            final PushSendingCallback callback = invocation.getArgument(5);
+            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, "MISSING_TOKEN");
+            return null;
+        }).when(pushSendingWorker).sendMessageToFcm(any(), any(), any(), any(), anyString(), any());
+
+        final PushMessageSendResult result = (PushMessageSendResult) tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message("ext-1")));
+
+        assertEquals(PushMessageError.builder().source(MessageErrorSource.INTERNAL).code("MISSING_TOKEN").build(), result.getMessages().get(0).error());
+    }
+
+    @Test
+    void testResultsKeepRequestOrderWhenCallbacksCompleteOutOfOrder() throws Exception {
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device()));
+        final List<PushSendingCallback> callbacks = new ArrayList<>();
+        doAnswer(invocation -> {
+            callbacks.add(invocation.getArgument(5));
+            if (callbacks.size() == 2) {
+                // complete in reverse order from another thread, the sender is waiting for all callbacks
+                new Thread(() -> {
+                    callbacks.get(1).didFinishSendingMessage(PushSendingCallback.Result.OK);
+                    callbacks.get(0).didFinishSendingMessage(PushSendingCallback.Result.FAILED, "INVALID_ARGUMENT");
+                }).start();
+            }
+            return null;
+        }).when(pushSendingWorker).sendMessageToFcm(any(), any(), any(), any(), anyString(), any());
+
+        final PushMessageSendResult result = (PushMessageSendResult) tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message("ext-1"), message("ext-2")));
+
+        assertEquals(List.of("ext-1", "ext-2"), result.getMessages().stream().map(PushMessageResult::externalMessageId).toList());
+        assertEquals(MessageStatus.FAILED, result.getMessages().get(0).status());
+        assertEquals(MessageStatus.SENT, result.getMessages().get(1).status());
     }
 
     @Test

@@ -193,7 +193,9 @@ public class PushMessageSenderService {
         final PushMessageEntity pushMessageObject = context.pushMessageObject();
         return (sendingResult, errorCode) -> {
             try {
-                context.attemptRecorder().accept(new DeliveryAttempt(sendingResult, errorSource, errorCode));
+                // Missing OAuth token is a local failure, FCM was never contacted
+                final MessageErrorSource source = PushSendingWorker.ERROR_MISSING_TOKEN.equals(errorCode) ? MessageErrorSource.INTERNAL : errorSource;
+                context.attemptRecorder().accept(new DeliveryAttempt(sendingResult, source, errorCode));
                 switch (sendingResult) {
                     case OK -> {
                         platformResult.setSent(platformResult.getSent() + 1);
