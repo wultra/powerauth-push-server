@@ -17,123 +17,48 @@
 package com.wultra.push.model.entity;
 
 import com.wultra.push.model.enumeration.Priority;
-
 import jakarta.validation.constraints.NotNull;
+import lombok.Getter;
+import lombok.Setter;
 
 /**
  * Class representing a single push message payload.
  *
  * @author Petr Dvorak, petr@wultra.com
  */
+@Getter
+@Setter
 public class PushMessage {
 
+    /**
+     * External message ID, optional. Returned in the send result to identify the message.
+     */
     private String externalMessageId;
+
+    /**
+     * User ID.
+     */
     private String userId;
+
+    /**
+     * PowerAuth activation ID.
+     */
     private String activationId;
+
+    /**
+     * Push message priority.
+     */
+    @NotNull
     private Priority priority = Priority.HIGH;
-    private PushMessageAttributes attributes;
+
+    /**
+     * Push message attributes.
+     */
+    private PushMessageAttributes attributes = new PushMessageAttributes();
+
+    /**
+     * Push message body contents.
+     */
     private PushMessageBody body;
 
-    /**
-     * No-arg constructor.
-     */
-    public PushMessage() {
-        attributes = new PushMessageAttributes();
-    }
-
-    /**
-     * Get external message ID.
-     * @return External message ID, used to identify the message in the send result.
-     */
-    public String getExternalMessageId() {
-        return externalMessageId;
-    }
-
-    /**
-     * Set external message ID.
-     * @param externalMessageId External message ID, optional, returned in the send result.
-     */
-    public void setExternalMessageId(String externalMessageId) {
-        this.externalMessageId = externalMessageId;
-    }
-
-    /**
-     * Get user ID.
-     * @return User ID.
-     */
-    public String getUserId() {
-        return userId;
-    }
-
-    /**
-     * Set user ID.
-     * @param userId User ID.
-     */
-    public void setUserId(String userId) {
-        this.userId = userId;
-    }
-
-    /**
-     * Get PowerAuth activation ID.
-     * @return Activation ID.
-     */
-    public String getActivationId() {
-        return activationId;
-    }
-
-    /**
-     * Set PowerAuth activation ID.
-     * @param activationId Activation ID.
-     */
-    public void setActivationId(String activationId) {
-        this.activationId = activationId;
-    }
-
-    /**
-     * Get push message priority.
-     * @return Priority.
-     */
-    public Priority getPriority() {
-        return priority;
-    }
-
-    /**
-     * Set push message priority.
-     * @param priority Priority.
-     */
-    public void setPriority(@NotNull Priority priority) {
-        this.priority = priority;
-    }
-
-    /**
-     * Get the push body contents.
-     * @return Push body contents.
-     */
-    public PushMessageBody getBody() {
-        return body;
-    }
-
-    /**
-     * Set the push body contents.
-     * @param body Push body contents.
-     */
-    public void setBody(PushMessageBody body) {
-        this.body = body;
-    }
-
-    /**
-     * Get push body attributes.
-     * @return Attributes.
-     */
-    public PushMessageAttributes getAttributes() {
-        return attributes;
-    }
-
-    /**
-     * Set push body attributes.
-     * @param attributes Attributes.
-     */
-    public void setAttributes(PushMessageAttributes attributes) {
-        this.attributes = attributes;
-    }
 }
