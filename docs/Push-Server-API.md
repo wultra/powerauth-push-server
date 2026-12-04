@@ -368,6 +368,7 @@ Send a single push message to given user via provided application, optionally to
     "appId": "mobile-app",
     "mode": "SYNCHRONOUS",
     "message": {
+      "externalMessageId": "msg-001",
       "activationId": "49414e31-f3df-4cea-87e6-f214ca3b8412",
       "userId": "123",
       "priority": "HIGH",
@@ -401,6 +402,7 @@ Send a single push message to given user via provided application, optionally to
 - `appId` - Application that user/s is/are using.
 - `mode` - Mode of sending, default value is `SYNCHRONOUS` (response waits for all messages being sent), you can use `ASYNCHRONOUS` (return response immediately).
 - `message` - Body for notification creating.
+    - `externalMessageId` - Optional external identifier of the message, returned in the `messages` list of the response so that the caller can identify the message.
     - `activationId` - Identifier of specific activation, that usually corresponds to the device.
     - `userId` - Identifier of user.
     - `priority` - Priority of the message, `NORMAL` or `HIGH` (default).
@@ -435,7 +437,21 @@ Send a single push message to given user via provided application, optionally to
         "pending": 0,
         "failed": 0,
         "total": 1
-      }
+      },
+      "messages": [
+        {
+          "externalMessageId": "msg-001",
+          "status": "sent"
+        },
+        {
+          "externalMessageId": "msg-002",
+          "status": "failed",
+          "error": {
+            "source": "apns",
+            "code": "BadDeviceToken"
+          }
+        }
+      ]
     }
   }
 }
@@ -447,6 +463,12 @@ Send a single push message to given user via provided application, optionally to
     - `failed` - Number of failed notifications.
     - `pending` - Number of notifications that are still pending sending.
     - `total` - Number of total notifications.
+    - `messages` - Result of each individual message, in the order of the sent messages.
+        - `externalMessageId` - External message ID from the request, omitted when it was not provided.
+        - `status` - `sent` (accepted by APNs / FCM / HMS) or `failed` (not sent for any reason, including that no device was found for the user). When a message is sent to multiple devices, it is `sent` if at least one device accepted it.
+        - `error` - Present only for `failed` status.
+            - `source` - `apns`, `fcm`, `hms` or `internal`.
+            - `code` - Error code. For `apns` the APNs rejection reason (e.g. `BadDeviceToken`), for `fcm` the FCM error code, for `hms` the HMS result code. For `internal` one of `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED`, `APNS_ENVIRONMENT_MISMATCH`.
 <!-- end -->
 
 <!-- begin api POST /push/message/batch/send  -->
@@ -476,6 +498,7 @@ Sends a message batch - each item in the batch represents a message to given use
     "mode": "SYNCHRONOUS",
     "batch": [
       {
+        "externalMessageId": "msg-001",
         "activationId": "49414e31-f3df-4cea-87e6-f214ca3b8412",
         "userId": "123",
         "priority": "HIGH",
@@ -502,6 +525,7 @@ Sends a message batch - each item in the batch represents a message to given use
         }
       },
       {
+        "externalMessageId": "msg-002",
         "activationId": "49414e31-f3df-4cea-87e6-f214ca3b8412",
         "userId": "1234",
         "priority": "HIGH",
@@ -562,7 +586,21 @@ Sends a message batch - each item in the batch represents a message to given use
         "pending": 0,
         "failed": 0,
         "total": 1
-      }
+      },
+      "messages": [
+        {
+          "externalMessageId": "msg-001",
+          "status": "sent"
+        },
+        {
+          "externalMessageId": "msg-002",
+          "status": "failed",
+          "error": {
+            "source": "apns",
+            "code": "BadDeviceToken"
+          }
+        }
+      ]
     }
   }
 }
@@ -574,6 +612,12 @@ Sends a message batch - each item in the batch represents a message to given use
   - `failed` - Number of failed notifications.
   - `pending` - Number of notifications that are still pending sending.
   - `total` - Number of total notifications.
+  - `messages` - Result of each individual message, in the order of the sent messages.
+      - `externalMessageId` - External message ID from the request, omitted when it was not provided.
+      - `status` - `sent` (accepted by APNs / FCM / HMS) or `failed` (not sent for any reason, including that no device was found for the user). When a message is sent to multiple devices, it is `sent` if at least one device accepted it.
+      - `error` - Present only for `failed` status.
+          - `source` - `apns`, `fcm`, `hms` or `internal`.
+          - `code` - Error code. For `apns` the APNs rejection reason (e.g. `BadDeviceToken`), for `fcm` the FCM error code, for `hms` the HMS result code. For `internal` one of `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED`, `APNS_ENVIRONMENT_MISMATCH`.
 <!-- end -->
 
 ## Campaign

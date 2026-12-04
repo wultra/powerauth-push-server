@@ -21,6 +21,9 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Class that contains push message sending result data.
  *
@@ -45,6 +48,11 @@ public class PushMessageSendResult extends BasePushMessageSendResult {
      * Data associated with push messages sent to HMS.
      */
     private PlatformResult hms;
+
+    /**
+     * Result of each individual message, in the order of the sent messages.
+     */
+    private List<PushMessageResult> messages = new ArrayList<>();
 
     /**
      * No-arg constructor.

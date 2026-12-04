@@ -62,6 +62,7 @@ class PushSendingWorkerTest {
         final RestClientException simulatedException = new RestClientException("Simulated INVALID_ARGUMENT error");
         when(pushServiceConfiguration.isFcmDataNotificationOnly()).thenReturn(false);
         when(fcmModelConverter.convertExceptionToErrorCode(simulatedException)).thenReturn(MessagingErrorCode.INVALID_ARGUMENT);
+        when(fcmModelConverter.convertExceptionToErrorName(simulatedException)).thenReturn("INVALID_ARGUMENT");
         doAnswer(invocation -> {
             final Consumer<Throwable> onError = invocation.getArgument(3);
             onError.accept(simulatedException);
@@ -69,7 +70,7 @@ class PushSendingWorkerTest {
         }).when(fcmClient).exchange(any(), anyBoolean(), any(), any());
 
         tested.sendMessageToFcm(fcmClient, new PushMessageBody(), new PushMessageAttributes(), Priority.HIGH, "dummyToken", callback);
-        verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE);
+        verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, "INVALID_ARGUMENT");
     }
 
 }
