@@ -90,7 +90,7 @@ class PushMessageSenderServiceTest {
 
         assertEquals(1, result.getMessages().size());
         final PushMessageResult messageResult = result.getMessages().get(0);
-        assertEquals("ext-1", messageResult.getExtMessageId());
+        assertEquals("ext-1", messageResult.getExternalMessageId());
         assertEquals(MessageStatus.FAILED, messageResult.getStatus());
         assertEquals(new PushMessageError(MessageErrorSource.INTERNAL, "NO_DEVICE"), messageResult.getError());
     }
@@ -137,12 +137,12 @@ class PushMessageSenderServiceTest {
         return device;
     }
 
-    private static PushMessage message(final String extMessageId) {
+    private static PushMessage message(final String externalMessageId) {
         final PushMessageBody body = new PushMessageBody();
         body.setTitle("title");
         body.setBody("body");
         final PushMessage message = new PushMessage();
-        message.setExtMessageId(extMessageId);
+        message.setExternalMessageId(externalMessageId);
         message.setUserId("user");
         message.setBody(body);
         return message;

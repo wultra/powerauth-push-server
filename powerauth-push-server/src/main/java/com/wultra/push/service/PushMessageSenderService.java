@@ -89,7 +89,7 @@ public class PushMessageSenderService {
             // Validate push message before sending
             validatePushMessage(pushMessage);
 
-            final MessageOutcome outcome = new MessageOutcome(pushMessage.getExtMessageId());
+            final MessageOutcome outcome = new MessageOutcome(pushMessage.getExternalMessageId());
             outcomes.add(outcome);
 
             // Fetch connected devices
@@ -369,13 +369,13 @@ public class PushMessageSenderService {
      */
     private static final class MessageOutcome {
 
-        private final String extMessageId;
+        private final String externalMessageId;
         private int sent;
         private int pending;
         private PushMessageError firstError;
 
-        private MessageOutcome(final String extMessageId) {
-            this.extMessageId = extMessageId;
+        private MessageOutcome(final String externalMessageId) {
+            this.externalMessageId = externalMessageId;
         }
 
         private synchronized void add(final PushSendingCallback.Result result, final MessageErrorSource source, final String errorCode) {
@@ -398,13 +398,13 @@ public class PushMessageSenderService {
 
         private synchronized PushMessageResult toResult() {
             if (sent > 0) {
-                return new PushMessageResult(extMessageId, MessageStatus.SENT, null);
+                return new PushMessageResult(externalMessageId, MessageStatus.SENT, null);
             }
             if (pending > 0) {
-                return new PushMessageResult(extMessageId, MessageStatus.PENDING, null);
+                return new PushMessageResult(externalMessageId, MessageStatus.PENDING, null);
             }
             final PushMessageError error = firstError != null ? firstError : new PushMessageError(MessageErrorSource.INTERNAL, ERROR_UNKNOWN);
-            return new PushMessageResult(extMessageId, MessageStatus.FAILED, error);
+            return new PushMessageResult(externalMessageId, MessageStatus.FAILED, error);
         }
     }
 }

@@ -368,7 +368,7 @@ Send a single push message to given user via provided application, optionally to
     "appId": "mobile-app",
     "mode": "SYNCHRONOUS",
     "message": {
-      "extMessageId": "msg-001",
+      "externalMessageId": "msg-001",
       "activationId": "49414e31-f3df-4cea-87e6-f214ca3b8412",
       "userId": "123",
       "priority": "HIGH",
@@ -402,7 +402,7 @@ Send a single push message to given user via provided application, optionally to
 - `appId` - Application that user/s is/are using.
 - `mode` - Mode of sending, default value is `SYNCHRONOUS` (response waits for all messages being sent), you can use `ASYNCHRONOUS` (return response immediately).
 - `message` - Body for notification creating.
-    - `extMessageId` - Optional external identifier of the message, returned in the `messages` list of the response so that the caller can identify the message.
+    - `externalMessageId` - Optional external identifier of the message, returned in the `messages` list of the response so that the caller can identify the message.
     - `activationId` - Identifier of specific activation, that usually corresponds to the device.
     - `userId` - Identifier of user.
     - `priority` - Priority of the message, `NORMAL` or `HIGH` (default).
@@ -440,11 +440,11 @@ Send a single push message to given user via provided application, optionally to
       },
       "messages": [
         {
-          "extMessageId": "msg-001",
+          "externalMessageId": "msg-001",
           "status": "sent"
         },
         {
-          "extMessageId": "msg-002",
+          "externalMessageId": "msg-002",
           "status": "failed",
           "error": {
             "source": "apns",
@@ -464,7 +464,7 @@ Send a single push message to given user via provided application, optionally to
     - `pending` - Number of notifications that are still pending sending.
     - `total` - Number of total notifications.
     - `messages` - Result of each individual message, in the order of the sent messages.
-        - `extMessageId` - External message ID from the request, omitted when it was not provided.
+        - `externalMessageId` - External message ID from the request, omitted when it was not provided.
         - `status` - `sent` (accepted by APNs / FCM / HMS), `pending` (not sent yet, remains pending) or `failed` (not sent for any reason, including that no device was found for the user). When a message is sent to multiple devices, it is `sent` if at least one device accepted it.
         - `error` - Present only for `failed` status.
             - `source` - `apns`, `fcm`, `hms` or `internal`.
@@ -498,7 +498,7 @@ Sends a message batch - each item in the batch represents a message to given use
     "mode": "SYNCHRONOUS",
     "batch": [
       {
-        "extMessageId": "msg-001",
+        "externalMessageId": "msg-001",
         "activationId": "49414e31-f3df-4cea-87e6-f214ca3b8412",
         "userId": "123",
         "priority": "HIGH",
@@ -525,7 +525,7 @@ Sends a message batch - each item in the batch represents a message to given use
         }
       },
       {
-        "extMessageId": "msg-002",
+        "externalMessageId": "msg-002",
         "activationId": "49414e31-f3df-4cea-87e6-f214ca3b8412",
         "userId": "1234",
         "priority": "HIGH",
@@ -589,11 +589,11 @@ Sends a message batch - each item in the batch represents a message to given use
       },
       "messages": [
         {
-          "extMessageId": "msg-001",
+          "externalMessageId": "msg-001",
           "status": "sent"
         },
         {
-          "extMessageId": "msg-002",
+          "externalMessageId": "msg-002",
           "status": "failed",
           "error": {
             "source": "apns",
@@ -613,7 +613,7 @@ Sends a message batch - each item in the batch represents a message to given use
   - `pending` - Number of notifications that are still pending sending.
   - `total` - Number of total notifications.
   - `messages` - Result of each individual message, in the order of the sent messages.
-      - `extMessageId` - External message ID from the request, omitted when it was not provided.
+      - `externalMessageId` - External message ID from the request, omitted when it was not provided.
       - `status` - `sent` (accepted by APNs / FCM / HMS), `pending` (not sent yet, remains pending) or `failed` (not sent for any reason, including that no device was found for the user). When a message is sent to multiple devices, it is `sent` if at least one device accepted it.
       - `error` - Present only for `failed` status.
           - `source` - `apns`, `fcm`, `hms` or `internal`.

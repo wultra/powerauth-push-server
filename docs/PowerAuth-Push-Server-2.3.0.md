@@ -7,12 +7,12 @@ No database or configuration changes are necessary for update of Push Server ver
 
 The response of `POST /push/message/send` and `POST /push/message/batch/send` (`SYNCHRONOUS` mode) now contains the `messages` list with the result of each individual message. The existing `apns`, `fcm` and `hms` counters are unchanged.
 
-The request message accepts a new optional `extMessageId`, which is returned in the corresponding item of `messages` so that the caller can identify the message.
+The request message accepts a new optional `externalMessageId`, which is returned in the corresponding item of `messages` so that the caller can identify the message.
 
 ```json
 "messages": [
-  { "extMessageId": "msg-001", "status": "sent" },
-  { "extMessageId": "msg-002", "status": "failed", "error": { "source": "apns", "code": "BadDeviceToken" } }
+  { "externalMessageId": "msg-001", "status": "sent" },
+  { "externalMessageId": "msg-002", "status": "failed", "error": { "source": "apns", "code": "BadDeviceToken" } }
 ]
 ```
 

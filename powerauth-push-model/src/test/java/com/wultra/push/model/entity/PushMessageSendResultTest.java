@@ -50,11 +50,11 @@ class PushMessageSendResultTest {
     }
 
     @Test
-    void testExtMessageIdDeserialization() {
+    void testExternalMessageIdDeserialization() {
         final PushMessage message = objectMapper.readValue("""
-                {"extMessageId":"x","userId":"u"}
+                {"externalMessageId":"x","userId":"u"}
                 """, PushMessage.class);
 
-        assertEquals("x", message.getExtMessageId());
+        assertEquals("x", message.getExternalMessageId());
     }
 }

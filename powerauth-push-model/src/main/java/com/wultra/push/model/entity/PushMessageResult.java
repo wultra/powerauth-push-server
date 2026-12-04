@@ -33,9 +33,9 @@ import lombok.NoArgsConstructor;
 public class PushMessageResult {
 
     /**
-     * External message ID provided by the caller in {@link PushMessage#getExtMessageId()}.
+     * External message ID provided by the caller in {@link PushMessage#getExternalMessageId()}.
      */
-    private String extMessageId;
+    private String externalMessageId;
 
     /**
      * Status of the message.
