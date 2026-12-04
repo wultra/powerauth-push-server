@@ -75,7 +75,8 @@ public class PushMessageSenderService {
      * @param appId App ID used for addressing push messages. Required so that appropriate APNs/FCM credentials can be obtained.
      * @param mode Specifies if the message sending should be synchronous or asynchronous.
      * @param pushMessageList List with push message objects.
-     * @return Result of this batch sending.
+     * @return Result of this batch sending. In {@link Mode#SYNCHRONOUS} mode a {@link PushMessageSendResult}
+     *         that includes per-message results; in asynchronous mode only the base result without per-message results.
      * @throws PushServerException In case push message sending fails.
      */
     public BasePushMessageSendResult sendPushMessage(final String appId, final Mode mode, List<PushMessage> pushMessageList) throws PushServerException {
