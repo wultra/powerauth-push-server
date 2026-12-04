@@ -24,6 +24,7 @@ import lombok.Builder;
  *
  * @param source Source of the error.
  * @param code Error code.
+ * @author Lubos Racansky, lubos.racansky@wultra.com
  */
 @Builder
 public record PushMessageError(

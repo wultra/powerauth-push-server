@@ -26,6 +26,7 @@ import lombok.Builder;
  * @param externalMessageId External message ID provided by the caller in {@link PushMessage#getExternalMessageId()}.
  * @param status Status of the message.
  * @param error Error, present only when the status is {@link MessageStatus#FAILED}.
+ * @author Lubos Racansky, lubos.racansky@wultra.com
  */
 @Builder
 @JsonInclude(JsonInclude.Include.NON_NULL)
