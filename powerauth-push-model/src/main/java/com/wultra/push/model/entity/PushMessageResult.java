@@ -15,7 +15,6 @@
  */
 package com.wultra.push.model.entity;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.wultra.push.model.enumeration.MessageStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
@@ -29,7 +28,6 @@ import lombok.Builder;
  * @author Lubos Racansky, lubos.racansky@wultra.com
  */
 @Builder
-@JsonInclude(JsonInclude.Include.NON_NULL)
 public record PushMessageResult(
         @Schema(description = "External message ID provided in the request, omitted when it was not provided.", example = "msg-001")
         String externalMessageId,

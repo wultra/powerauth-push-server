@@ -15,11 +15,13 @@
  */
 package com.wultra.push.model.entity;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.wultra.push.model.enumeration.MessageErrorSource;
 import com.wultra.push.model.enumeration.MessageStatus;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -30,7 +32,9 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class PushMessageSendResultTest {
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = JsonMapper.builder()
+            .changeDefaultPropertyInclusion(value -> JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.USE_DEFAULTS))
+            .build();
 
     @Test
     void testMessagesSerialization() {
