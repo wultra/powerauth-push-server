@@ -129,6 +129,23 @@ class PushMessageSenderServiceTest {
     }
 
     @Test
+    void testApnsEnvironmentMismatch() throws Exception {
+        final PushDeviceRegistrationEntity device = device();
+        device.setPlatform(Platform.APNS);
+        device.setEnvironment("development");
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device));
+
+        final PushMessageSendResult result = (PushMessageSendResult) tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message("ext-1")));
+
+        assertEquals(List.of(PushMessageResult.builder()
+                .externalMessageId("ext-1")
+                .status(MessageStatus.FAILED)
+                .error(PushMessageError.builder().source(MessageErrorSource.INTERNAL).code("APNS_ENVIRONMENT_MISMATCH").build())
+                .build()), result.getMessages());
+        assertEquals(1, result.getApns().getFailed());
+    }
+
+    @Test
     void testAsynchronousHasNoMessages() throws Exception {
         when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of());
 
