@@ -36,6 +36,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -219,6 +222,27 @@ class PushMessageSenderServiceTest {
         assertEquals(List.of("ext-1", "ext-2"), result.getMessages().stream().map(PushMessageResult::externalMessageId).toList());
         assertEquals(MessageStatus.FAILED, result.getMessages().get(0).status());
         assertEquals(MessageStatus.SENT, result.getMessages().get(1).status());
+    }
+
+    @Test
+    void testCountersAreExactWhenCallbacksCompleteConcurrently() throws Exception {
+        final int messageCount = 200;
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device()));
+        final ExecutorService executor = Executors.newFixedThreadPool(16);
+        doAnswer(invocation -> {
+            final PushSendingCallback callback = invocation.getArgument(5);
+            executor.execute(() -> callback.didFinishSendingMessage(PushSendingCallback.Result.OK));
+            return null;
+        }).when(pushSendingWorker).sendMessageToFcm(any(), any(), any(), any(), anyString(), any());
+        final List<PushMessage> messages = IntStream.range(0, messageCount)
+                .mapToObj(i -> message("ext-" + i))
+                .toList();
+
+        final PushMessageSendResult result = (PushMessageSendResult) tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, messages);
+        executor.shutdown();
+
+        assertEquals(messageCount, result.getFcm().getSent());
+        assertEquals(messageCount, result.getFcm().getTotal());
     }
 
     @Test

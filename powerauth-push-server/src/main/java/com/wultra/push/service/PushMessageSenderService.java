@@ -44,6 +44,7 @@ import java.util.Objects;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Phaser;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 /**
@@ -88,6 +89,9 @@ public class PushMessageSenderService {
 
         // Prepare result object
         final PushMessageSendResult sendResult = new PushMessageSendResult(mode);
+        final PlatformCounters apnsCounters = new PlatformCounters();
+        final PlatformCounters fcmCounters = new PlatformCounters();
+        final PlatformCounters hmsCounters = new PlatformCounters();
         final List<MessageDelivery> deliveries = new ArrayList<>(pushMessageList.size());
 
         // Send push message batch
@@ -132,10 +136,9 @@ public class PushMessageSenderService {
 
                     final Platform platform = device.getPlatform();
                     if (platform == Platform.IOS || platform == Platform.APNS) {
-                        final PushMessageSendResult.PlatformResult platformResult = sendResult.getApns();
                         final String apnsEnvironment = resolveApnsEnvironment(device.getEnvironment(), appCredentials.getApnsEnvironment());
                         if (apnsEnvironment == null) {
-                            final PushSendingCallback callback = createPushSendingCallback(sendingContext, platformResult, MessageErrorSource.INTERNAL);
+                            final PushSendingCallback callback = createPushSendingCallback(sendingContext, apnsCounters, MessageErrorSource.INTERNAL);
                             logger.error("Push message cannot be sent because APNs development host is requested, however the server is in production mode. Check configuration of application property 'powerauth.push.service.apns.useDevelopment'.");
                             callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_APNS_ENVIRONMENT_MISMATCH);
                             continue;
@@ -147,7 +150,7 @@ public class PushMessageSenderService {
                             arriveAndDeregisterPhaserForMode(phaser, mode);
                             continue;
                         }
-                        final PushSendingCallback callback = createPushSendingCallback(sendingContext, platformResult, MessageErrorSource.APNS);
+                        final PushSendingCallback callback = createPushSendingCallback(sendingContext, apnsCounters, MessageErrorSource.APNS);
                         pushSendingWorker.sendMessageToApns(apnsClient, pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getPriority(), device.getPushToken(), pushClient.getAppCredentials().getApnsBundle(), callback);
                     } else if (platform == Platform.ANDROID || platform == Platform.FCM) {
                         if (pushClient.getFcmClient() == null) {
@@ -157,8 +160,7 @@ public class PushMessageSenderService {
                             continue;
                         }
                         final String token = device.getPushToken();
-                        final PushMessageSendResult.PlatformResult platformResult = sendResult.getFcm();
-                        final PushSendingCallback callback = createPushSendingCallback(sendingContext, platformResult, MessageErrorSource.FCM);
+                        final PushSendingCallback callback = createPushSendingCallback(sendingContext, fcmCounters, MessageErrorSource.FCM);
                         pushSendingWorker.sendMessageToFcm(pushClient.getFcmClient(), pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getPriority(), token, callback);
                     } else if (platform == Platform.HUAWEI || platform == Platform.HMS) {
                         if (pushClient.getHmsClient() == null) {
@@ -168,8 +170,7 @@ public class PushMessageSenderService {
                             continue;
                         }
                         final String token = device.getPushToken();
-                        final PushMessageSendResult.PlatformResult platformResult = sendResult.getHms();
-                        final PushSendingCallback callback = createPushSendingCallback(sendingContext, platformResult, MessageErrorSource.HMS);
+                        final PushSendingCallback callback = createPushSendingCallback(sendingContext, hmsCounters, MessageErrorSource.HMS);
                         pushSendingWorker.sendMessageToHms(pushClient.getHmsClient(), pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getPriority(), token, callback);
                     }
                 }
@@ -179,6 +180,9 @@ public class PushMessageSenderService {
         if (mode != Mode.SYNCHRONOUS) {
             return new BasePushMessageSendResult(mode);
         }
+        apnsCounters.copyTo(sendResult.getApns());
+        fcmCounters.copyTo(sendResult.getFcm());
+        hmsCounters.copyTo(sendResult.getHms());
         for (final MessageDelivery delivery : deliveries) {
             sendResult.getMessages().add(delivery.toResult());
         }
@@ -187,7 +191,7 @@ public class PushMessageSenderService {
 
     private PushSendingCallback createPushSendingCallback(
             final SendingContext context,
-            final PushMessageSendResult.PlatformResult platformResult,
+            final PlatformCounters platformCounters,
             final MessageErrorSource errorSource) {
 
         final PushMessageEntity pushMessageObject = context.pushMessageObject();
@@ -198,24 +202,24 @@ public class PushMessageSenderService {
                 context.attemptRecorder().accept(new DeliveryAttempt(sendingResult, source, errorCode));
                 switch (sendingResult) {
                     case OK -> {
-                        platformResult.setSent(platformResult.getSent() + 1);
+                        platformCounters.sent().incrementAndGet();
                         updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.SENT);
                     }
                     case PENDING -> {
-                        platformResult.setPending(platformResult.getPending() + 1);
+                        platformCounters.pending().incrementAndGet();
                         updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.PENDING);
                     }
                     case FAILED -> {
-                        platformResult.setFailed(platformResult.getFailed() + 1);
+                        platformCounters.failed().incrementAndGet();
                         updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.FAILED);
                     }
                     case FAILED_DELETE -> {
-                        platformResult.setFailed(platformResult.getFailed() + 1);
+                        platformCounters.failed().incrementAndGet();
                         updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.FAILED);
                         pushDeviceRepository.delete(context.device());
                     }
                 }
-                platformResult.setTotal(platformResult.getTotal() + 1);
+                platformCounters.total().incrementAndGet();
             } catch (Exception e) {
                 logger.error("System error when sending notification: {}", e.getMessage(), e);
             } finally {
@@ -411,6 +415,28 @@ public class PushMessageSenderService {
             PushMessageEntity pushMessageObject,
             Consumer<DeliveryAttempt> attemptRecorder) {
 
+    }
+
+    /**
+     * Thread-safe counters of a platform, updated concurrently from sending callbacks.
+     *
+     * @param sent Number of messages sent successfully.
+     * @param failed Number of messages that failed.
+     * @param pending Number of messages that remain pending.
+     * @param total Number of attempted messages.
+     */
+    private record PlatformCounters(AtomicInteger sent, AtomicInteger failed, AtomicInteger pending, AtomicInteger total) {
+
+        private PlatformCounters() {
+            this(new AtomicInteger(), new AtomicInteger(), new AtomicInteger(), new AtomicInteger());
+        }
+
+        private void copyTo(final PushMessageSendResult.PlatformResult result) {
+            result.setSent(sent.get());
+            result.setFailed(failed.get());
+            result.setPending(pending.get());
+            result.setTotal(total.get());
+        }
     }
 
     /**
