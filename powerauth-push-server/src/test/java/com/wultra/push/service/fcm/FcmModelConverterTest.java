@@ -42,6 +42,16 @@ class FcmModelConverterTest {
     }
 
     @Test
+    void testErrorNamePreservesUnmappedFcmCode() {
+        final RestClientException exception = exception("""
+                {"error": {"status": "INVALID_ARGUMENT", "details": [
+                  {"@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError", "errorCode": "APNS_AUTH_ERROR"}]}}""");
+
+        assertEquals("APNS_AUTH_ERROR", tested.convertExceptionToErrorName(exception));
+        assertEquals(MessagingErrorCode.THIRD_PARTY_AUTH_ERROR, tested.convertExceptionToErrorCode(exception));
+    }
+
+    @Test
     void testErrorNameFromTopLevelStatus() {
         final RestClientException exception = exception("""
                 {"error": {"status": "PERMISSION_DENIED", "message": "denied"}}""");

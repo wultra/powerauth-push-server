@@ -68,9 +68,9 @@ public class FcmModelConverter {
     }
 
     /**
-     * Convert Rest client exception to the error name reported by FCM. The FCM specific error code is preferred,
-     * the top-level status of the response (for example {@code PERMISSION_DENIED}) is used when the response has
-     * no FCM specific details.
+     * Convert Rest client exception to the error name reported by FCM. The original FCM specific error code is
+     * preferred, the top-level status of the response (for example {@code PERMISSION_DENIED}) is used when the
+     * response has no FCM specific details.
      *
      * @param exception Rest client exception.
      * @return Error name, {@code INTERNAL} when the response cannot be parsed or contains no error information.
@@ -80,8 +80,8 @@ public class FcmModelConverter {
         if (response == null) {
             return MessagingErrorCode.INTERNAL.name();
         }
-        if (response.getMessagingErrorCode() != null) {
-            return response.getMessagingErrorCode().name();
+        if (response.getErrorCode() != null) {
+            return response.getErrorCode();
         }
         return Objects.requireNonNullElse(response.getStatus(), MessagingErrorCode.INTERNAL.name());
     }
