@@ -32,16 +32,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 /**
  * Test for {@link PushMessageSenderService}.
@@ -49,7 +46,6 @@ import static org.mockito.Mockito.when;
  * @author Lubos Racansky, lubos.racansky@wultra.com
  */
 @ExtendWith(MockitoExtension.class)
-@MockitoSettings(strictness = Strictness.LENIENT)
 class PushMessageSenderServiceTest {
 
     private static final String APP_ID = "app";
@@ -78,7 +74,7 @@ class PushMessageSenderServiceTest {
         credentials.setId(1L);
         final AppRelatedPushClient client = new AppRelatedPushClient();
         client.setAppCredentials(credentials);
-        client.setFcmClient(org.mockito.Mockito.mock(com.wultra.push.service.fcm.FcmClient.class));
+        client.setFcmClient(mock(com.wultra.push.service.fcm.FcmClient.class));
         when(appRelatedPushClientCache.get(APP_ID)).thenReturn(client);
     }
 
