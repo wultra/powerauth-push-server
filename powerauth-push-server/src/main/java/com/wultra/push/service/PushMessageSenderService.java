@@ -392,19 +392,19 @@ public class PushMessageSenderService {
 
         private void addFailure(final MessageErrorSource source, final String errorCode) {
             if (firstError == null) {
-                firstError = new PushMessageError(source, errorCode);
+                firstError = PushMessageError.builder().source(source).code(errorCode).build();
             }
         }
 
         private synchronized PushMessageResult toResult() {
             if (sent > 0) {
-                return new PushMessageResult(externalMessageId, MessageStatus.SENT, null);
+                return PushMessageResult.builder().externalMessageId(externalMessageId).status(MessageStatus.SENT).build();
             }
             if (pending > 0) {
-                return new PushMessageResult(externalMessageId, MessageStatus.PENDING, null);
+                return PushMessageResult.builder().externalMessageId(externalMessageId).status(MessageStatus.PENDING).build();
             }
-            final PushMessageError error = firstError != null ? firstError : new PushMessageError(MessageErrorSource.INTERNAL, ERROR_UNKNOWN);
-            return new PushMessageResult(externalMessageId, MessageStatus.FAILED, error);
+            final PushMessageError error = firstError != null ? firstError : PushMessageError.builder().source(MessageErrorSource.INTERNAL).code(ERROR_UNKNOWN).build();
+            return PushMessageResult.builder().externalMessageId(externalMessageId).status(MessageStatus.FAILED).error(error).build();
         }
     }
 }

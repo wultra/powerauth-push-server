@@ -16,28 +16,20 @@
 package com.wultra.push.model.entity;
 
 import com.wultra.push.model.enumeration.MessageErrorSource;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Builder;
 
 /**
  * Error describing why a push message failed.
  *
- * @author Lubos Racansky, lubos.racansky@wultra.com
+ * @param source Source of the error.
+ * @param code Error code.
  */
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class PushMessageError {
-
-    /**
-     * Source of the error.
-     */
-    private MessageErrorSource source;
-
-    /**
-     * Error code.
-     */
-    private String code;
-
+@Builder
+public record PushMessageError(
+        @Schema(description = "Source of the error.")
+        MessageErrorSource source,
+        @Schema(description = "Error code. For APNs the rejection reason, for FCM the error code, for HMS the result code, for internal errors the server error code.", example = "BadDeviceToken")
+        String code
+) {
 }

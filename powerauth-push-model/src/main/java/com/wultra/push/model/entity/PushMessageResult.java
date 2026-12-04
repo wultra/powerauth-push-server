@@ -17,34 +17,24 @@ package com.wultra.push.model.entity;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.wultra.push.model.enumeration.MessageStatus;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Builder;
 
 /**
  * Result of sending a single push message.
  *
- * @author Lubos Racansky, lubos.racansky@wultra.com
+ * @param externalMessageId External message ID provided by the caller in {@link PushMessage#getExternalMessageId()}.
+ * @param status Status of the message.
+ * @param error Error, present only when the status is {@link MessageStatus#FAILED}.
  */
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
+@Builder
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class PushMessageResult {
-
-    /**
-     * External message ID provided by the caller in {@link PushMessage#getExternalMessageId()}.
-     */
-    private String externalMessageId;
-
-    /**
-     * Status of the message.
-     */
-    private MessageStatus status;
-
-    /**
-     * Error, present only when the status is {@link MessageStatus#FAILED}.
-     */
-    private PushMessageError error;
-
+public record PushMessageResult(
+        @Schema(description = "External message ID provided in the request, omitted when it was not provided.", example = "msg-001")
+        String externalMessageId,
+        @Schema(description = "Status of the message.")
+        MessageStatus status,
+        @Schema(description = "Error, present only for the failed status.")
+        PushMessageError error
+) {
 }

@@ -35,8 +35,8 @@ class PushMessageSendResultTest {
     @Test
     void testMessagesSerialization() {
         final PushMessageSendResult result = new PushMessageSendResult();
-        result.getMessages().add(new PushMessageResult("a", MessageStatus.SENT, null));
-        result.getMessages().add(new PushMessageResult("b", MessageStatus.FAILED, new PushMessageError(MessageErrorSource.APNS, "BadDeviceToken")));
+        result.getMessages().add(PushMessageResult.builder().externalMessageId("a").status(MessageStatus.SENT).build());
+        result.getMessages().add(PushMessageResult.builder().externalMessageId("b").status(MessageStatus.FAILED).error(PushMessageError.builder().source(MessageErrorSource.APNS).code("BadDeviceToken").build()).build());
 
         final JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(result));
 
