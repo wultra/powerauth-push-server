@@ -78,6 +78,12 @@ public class PushSendingWorker {
     // Expected response String from FCM
     private static final String FCM_RESPONSE_VALID_REGEXP       = "projects/.+/messages/.+";
 
+    // Error codes reported in the send result when the push provider does not return its own code
+    private static final String ERROR_INVALID_RESPONSE          = "INVALID_RESPONSE";
+    private static final String ERROR_REQUEST_FAILED            = "REQUEST_FAILED";
+    private static final String ERROR_MISSING_TOKEN             = "MISSING_TOKEN";
+    private static final String ERROR_UNKNOWN                   = "UNKNOWN";
+
 
     // Maximum Android TTL value in seconds, see: https://firebase.google.com/docs/cloud-messaging/concept-options#ttl
     private static final int ANDROID_TTL_SECONDS_MAX            = 2_419_200;
@@ -158,12 +164,12 @@ public class PushSendingWorker {
                     callback.didFinishSendingMessage(PushSendingCallback.Result.OK);
                 } else {
                     logger.warn("action: sendMessageToFcm, state: failed, response: {}", response.getName());
-                    callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, "INVALID_RESPONSE");
+                    callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_INVALID_RESPONSE);
                 }
             } else {
                 // This state should not happen, only in case when response from server is invalid
                 logger.warn("action: sendMessageToFcm, state: failed, error: {}, response: {} ", "empty or invalid response", response);
-                callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, "INVALID_RESPONSE");
+                callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_INVALID_RESPONSE);
             }
         });
 
@@ -190,7 +196,7 @@ public class PushSendingWorker {
                 }
             }
             logger.debug("Exception details:", t);
-            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, "REQUEST_FAILED");
+            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_REQUEST_FAILED);
         });
 
         // Perform request to FCM asynchronously, either of the consumers is called in case of success or error
@@ -199,7 +205,7 @@ public class PushSendingWorker {
         } catch (FcmMissingTokenException ex) {
             logger.warn("action: sendMessageToFcm, state: failed, error: {}", ex.getMessage());
             logger.debug("Exception detail:", ex);
-            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, "MISSING_TOKEN");
+            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_MISSING_TOKEN);
         }
     }
 
@@ -232,7 +238,7 @@ public class PushSendingWorker {
 
         final Consumer<Throwable> throwableConsumer = Context.current().wrapConsumer(throwable -> {
             logger.warn("action: sendMessageToHms, state: failed, error: {}", throwable.getMessage(),throwable);
-            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, "REQUEST_FAILED");
+            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_REQUEST_FAILED);
         });
 
         hmsClient.sendMessage(message, false)
@@ -500,7 +506,7 @@ public class PushSendingWorker {
                     }
                     logger.warn("action: sendMessageToApns, state: failed, apnsId: {}, reason: {}, topic: {}", apnsId, rejectionReason != null ? rejectionReason : "UnknownReason", apnsTopic);
 
-                    final String apnsErrorCode = rejectionReason != null ? rejectionReason : "UNKNOWN";
+                    final String apnsErrorCode = rejectionReason != null ? rejectionReason : ERROR_UNKNOWN;
                     // Determine if the push token should be deleted.
                     if (ApnsRejectionReason.BAD_DEVICE_TOKEN.isEqualToText(rejectionReason)) {
                         logger.debug("Deleting push token: {}.", pushToken);
