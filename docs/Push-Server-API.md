@@ -468,7 +468,7 @@ Send a single push message to given user via provided application, optionally to
         - `status` - `sent` (accepted by APNs / FCM / HMS), `pending` (not sent yet, remains pending) or `failed` (not sent for any reason, including that no device was found for the user). When a message is sent to multiple devices, it is `sent` if at least one device accepted it.
         - `error` - Present only for `failed` status.
             - `source` - `apns`, `fcm`, `hms` or `internal`.
-            - `code` - Error code. For `apns` the APNs rejection reason (e.g. `BadDeviceToken`), for `fcm` the FCM error code, for `hms` the HMS result code. For `internal` one of `NO_DEVICE`, `DEVICE_INACTIVE`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED`, `APNS_ENVIRONMENT_MISMATCH`.
+            - `code` - Error code. For `apns` the APNs rejection reason (e.g. `BadDeviceToken`), for `fcm` the FCM error code, for `hms` the HMS result code. For `internal` one of `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED`, `APNS_ENVIRONMENT_MISMATCH`.
 <!-- end -->
 
 <!-- begin api POST /push/message/batch/send  -->
@@ -617,7 +617,7 @@ Sends a message batch - each item in the batch represents a message to given use
       - `status` - `sent` (accepted by APNs / FCM / HMS), `pending` (not sent yet, remains pending) or `failed` (not sent for any reason, including that no device was found for the user). When a message is sent to multiple devices, it is `sent` if at least one device accepted it.
       - `error` - Present only for `failed` status.
           - `source` - `apns`, `fcm`, `hms` or `internal`.
-          - `code` - Error code. For `apns` the APNs rejection reason (e.g. `BadDeviceToken`), for `fcm` the FCM error code, for `hms` the HMS result code. For `internal` one of `NO_DEVICE`, `DEVICE_INACTIVE`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED`, `APNS_ENVIRONMENT_MISMATCH`.
+          - `code` - Error code. For `apns` the APNs rejection reason (e.g. `BadDeviceToken`), for `fcm` the FCM error code, for `hms` the HMS result code. For `internal` one of `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED`, `APNS_ENVIRONMENT_MISMATCH`.
 <!-- end -->
 
 ## Campaign

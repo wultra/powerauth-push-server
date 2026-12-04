@@ -64,6 +64,7 @@ public class PushMessageSenderService {
 
     private static final String ERROR_NO_DEVICE = "NO_DEVICE";
     private static final String ERROR_DEVICE_INACTIVE = "DEVICE_INACTIVE";
+    private static final String ERROR_APNS_NOT_CONFIGURED = "APNS_NOT_CONFIGURED";
     private static final String ERROR_FCM_NOT_CONFIGURED = "FCM_NOT_CONFIGURED";
     private static final String ERROR_HMS_NOT_CONFIGURED = "HMS_NOT_CONFIGURED";
     private static final String ERROR_APNS_ENVIRONMENT_MISMATCH = "APNS_ENVIRONMENT_MISMATCH";
@@ -139,8 +140,14 @@ public class PushMessageSenderService {
                             callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_APNS_ENVIRONMENT_MISMATCH);
                             continue;
                         }
-                        final PushSendingCallback callback = createPushSendingCallback(sendingContext, platformResult, MessageErrorSource.APNS);
                         final ApnsClient apnsClient = ApnsEnvironment.PRODUCTION.getKey().equals(apnsEnvironment) ? pushClient.getApnsClientProduction() : pushClient.getApnsClientDevelopment();
+                        if (apnsClient == null) {
+                            logger.error("Push message cannot be sent to APNs because APNs is not configured in push server.");
+                            delivery.addInternalFailure(ERROR_APNS_NOT_CONFIGURED);
+                            arriveAndDeregisterPhaserForMode(phaser, mode);
+                            continue;
+                        }
+                        final PushSendingCallback callback = createPushSendingCallback(sendingContext, platformResult, MessageErrorSource.APNS);
                         pushSendingWorker.sendMessageToApns(apnsClient, pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getPriority(), device.getPushToken(), pushClient.getAppCredentials().getApnsBundle(), callback);
                     } else if (platform == Platform.ANDROID || platform == Platform.FCM) {
                         if (pushClient.getFcmClient() == null) {
