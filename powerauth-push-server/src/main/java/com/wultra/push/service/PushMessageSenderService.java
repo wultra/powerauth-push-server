@@ -177,7 +177,11 @@ public class PushMessageSenderService {
         return sendResult;
     }
 
-    private PushSendingCallback createPushSendingCallback(final SendingContext context, final PushMessageSendResult.PlatformResult platformResult, final MessageErrorSource errorSource) {
+    private PushSendingCallback createPushSendingCallback(
+            final SendingContext context,
+            final PushMessageSendResult.PlatformResult platformResult,
+            final MessageErrorSource errorSource) {
+
         final PushMessageEntity pushMessageObject = context.pushMessageObject();
         return (sendingResult, errorCode) -> {
             try {
@@ -390,7 +394,13 @@ public class PushMessageSenderService {
      * @param attemptRecorder Recorder of the delivery attempt result.
      */
     @Builder
-    private record SendingContext(Mode mode, Phaser phaser, PushDeviceRegistrationEntity device, PushMessageEntity pushMessageObject, Consumer<DeliveryAttempt> attemptRecorder) {
+    private record SendingContext(
+            Mode mode,
+            Phaser phaser,
+            PushDeviceRegistrationEntity device,
+            PushMessageEntity pushMessageObject,
+            Consumer<DeliveryAttempt> attemptRecorder) {
+
     }
 
     /**

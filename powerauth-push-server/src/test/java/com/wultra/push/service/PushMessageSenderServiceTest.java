@@ -26,6 +26,7 @@ import com.wultra.push.repository.dao.PushMessageDAO;
 import com.wultra.push.repository.model.AppCredentialsEntity;
 import com.wultra.push.repository.model.Platform;
 import com.wultra.push.repository.model.PushDeviceRegistrationEntity;
+import com.wultra.push.service.fcm.FcmClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -74,7 +75,7 @@ class PushMessageSenderServiceTest {
         credentials.setId(1L);
         final AppRelatedPushClient client = new AppRelatedPushClient();
         client.setAppCredentials(credentials);
-        client.setFcmClient(mock(com.wultra.push.service.fcm.FcmClient.class));
+        client.setFcmClient(mock(FcmClient.class));
         when(appRelatedPushClientCache.get(APP_ID)).thenReturn(client);
     }
 
