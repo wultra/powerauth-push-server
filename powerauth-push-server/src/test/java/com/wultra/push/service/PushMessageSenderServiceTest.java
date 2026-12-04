@@ -109,8 +109,20 @@ class PushMessageSenderServiceTest {
         final PushMessageSendResult result = (PushMessageSendResult) tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message("ext-1"), message("ext-2")));
 
         assertEquals(2, result.getMessages().size());
-        assertEquals(PushMessageResult.builder().externalMessageId("ext-1").status(MessageStatus.SENT).build(), result.getMessages().get(0));
-        assertEquals(PushMessageResult.builder().externalMessageId("ext-2").status(MessageStatus.FAILED).error(PushMessageError.builder().source(MessageErrorSource.FCM).code("INVALID_ARGUMENT").build()).build(), result.getMessages().get(1));
+        final PushMessageResult result1 = PushMessageResult.builder()
+                .externalMessageId("ext-1")
+                .status(MessageStatus.SENT)
+                .build();
+        assertEquals(result1, result.getMessages().get(0));
+        final PushMessageResult result2 = PushMessageResult.builder()
+                .externalMessageId("ext-2")
+                .status(MessageStatus.FAILED)
+                .error(PushMessageError.builder()
+                        .source(MessageErrorSource.FCM)
+                        .code("INVALID_ARGUMENT")
+                        .build())
+                .build();
+        assertEquals(result2, result.getMessages().get(1));
         assertEquals(1, result.getFcm().getSent());
         assertEquals(1, result.getFcm().getFailed());
         assertEquals(2, result.getFcm().getTotal());
