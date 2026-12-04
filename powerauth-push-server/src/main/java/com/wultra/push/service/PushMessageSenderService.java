@@ -22,6 +22,8 @@ import com.wultra.push.configuration.PushServiceConfiguration;
 import com.wultra.push.errorhandling.exceptions.PushServerException;
 import com.wultra.push.model.entity.*;
 import com.wultra.push.model.enumeration.ApnsEnvironment;
+import com.wultra.push.model.enumeration.MessageErrorSource;
+import com.wultra.push.model.enumeration.MessageStatus;
 import com.wultra.push.model.enumeration.Mode;
 import com.wultra.push.model.enumeration.Priority;
 import com.wultra.push.model.validator.PushMessageValidator;
@@ -35,6 +37,7 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Phaser;
 
@@ -54,6 +57,13 @@ public class PushMessageSenderService {
     private final LoadingCache<String, AppRelatedPushClient> appRelatedPushClientCache;
     private final PushServiceConfiguration configuration;
 
+    private static final String ERROR_NO_DEVICE = "NO_DEVICE";
+    private static final String ERROR_DEVICE_INACTIVE = "DEVICE_INACTIVE";
+    private static final String ERROR_FCM_NOT_CONFIGURED = "FCM_NOT_CONFIGURED";
+    private static final String ERROR_HMS_NOT_CONFIGURED = "HMS_NOT_CONFIGURED";
+    private static final String ERROR_APNS_ENVIRONMENT_MISMATCH = "APNS_ENVIRONMENT_MISMATCH";
+    private static final String ERROR_UNKNOWN = "UNKNOWN";
+
     /**
      * Send push notifications to given application.
      *
@@ -71,6 +81,7 @@ public class PushMessageSenderService {
 
         // Prepare result object
         final PushMessageSendResult sendResult = new PushMessageSendResult(mode);
+        final List<MessageOutcome> outcomes = new ArrayList<>(pushMessageList.size());
 
         // Send push message batch
         for (PushMessage pushMessage : pushMessageList) {
@@ -78,9 +89,15 @@ public class PushMessageSenderService {
             // Validate push message before sending
             validatePushMessage(pushMessage);
 
+            final MessageOutcome outcome = new MessageOutcome(pushMessage.getExtMessageId());
+            outcomes.add(outcome);
+
             // Fetch connected devices
             final AppCredentialsEntity appCredentials = pushClient.getAppCredentials();
             final List<PushDeviceRegistrationEntity> devices = getPushDevices(appCredentials.getId(), pushMessage.getUserId(), pushMessage.getActivationId());
+            if (devices.isEmpty()) {
+                outcome.addInternalFailure(ERROR_NO_DEVICE);
+            }
 
             // Iterate over all devices for given user
             for (final PushDeviceRegistrationEntity device : devices) {
@@ -91,7 +108,9 @@ public class PushMessageSenderService {
                 // This avoids sending personal notifications to devices that are blocked or removed.
                 final boolean isMessagePersonal = pushMessage.getAttributes() != null && pushMessage.getAttributes().getPersonal();
                 final boolean isDeviceActive = device.getActive();
-                if (!isMessagePersonal || isDeviceActive) {
+                if (isMessagePersonal && !isDeviceActive) {
+                    outcome.addInternalFailure(ERROR_DEVICE_INACTIVE);
+                } else {
 
                     // Register phaser for synchronization
                     registerPhaserForMode(phaser, mode);
@@ -99,45 +118,53 @@ public class PushMessageSenderService {
                     final Platform platform = device.getPlatform();
                     if (platform == Platform.IOS || platform == Platform.APNS) {
                         final PushMessageSendResult.PlatformResult platformResult = sendResult.getApns();
-                        final PushSendingCallback callback = createPushSendingCallback(mode, device, platformResult, pushMessageObject, phaser);
                         final String apnsEnvironment = resolveApnsEnvironment(device.getEnvironment(), appCredentials.getApnsEnvironment());
                         if (apnsEnvironment == null) {
+                            final PushSendingCallback callback = createPushSendingCallback(mode, device, platformResult, pushMessageObject, phaser, outcome, MessageErrorSource.INTERNAL);
                             logger.error("Push message cannot be sent because APNs development host is requested, however the server is in production mode. Check configuration of application property 'powerauth.push.service.apns.useDevelopment'.");
-                            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED);
+                            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_APNS_ENVIRONMENT_MISMATCH);
                             arriveAndDeregisterPhaserForMode(phaser, mode);
                             continue;
                         }
+                        final PushSendingCallback callback = createPushSendingCallback(mode, device, platformResult, pushMessageObject, phaser, outcome, MessageErrorSource.APNS);
                         final ApnsClient apnsClient = ApnsEnvironment.PRODUCTION.getKey().equals(apnsEnvironment) ? pushClient.getApnsClientProduction() : pushClient.getApnsClientDevelopment();
                         pushSendingWorker.sendMessageToApns(apnsClient, pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getPriority(), device.getPushToken(), pushClient.getAppCredentials().getApnsBundle(), callback);
                     } else if (platform == Platform.ANDROID || platform == Platform.FCM) {
                         if (pushClient.getFcmClient() == null) {
                             logger.error("Push message cannot be sent to FCM because FCM is not configured in push server.");
+                            outcome.addInternalFailure(ERROR_FCM_NOT_CONFIGURED);
                             arriveAndDeregisterPhaserForMode(phaser, mode);
                             continue;
                         }
                         final String token = device.getPushToken();
                         final PushMessageSendResult.PlatformResult platformResult = sendResult.getFcm();
-                        pushSendingWorker.sendMessageToFcm(pushClient.getFcmClient(), pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getPriority(), token, createPushSendingCallback(mode, device, platformResult, pushMessageObject, phaser));
+                        pushSendingWorker.sendMessageToFcm(pushClient.getFcmClient(), pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getPriority(), token, createPushSendingCallback(mode, device, platformResult, pushMessageObject, phaser, outcome, MessageErrorSource.FCM));
                     } else if (platform == Platform.HUAWEI || platform == Platform.HMS) {
                         if (pushClient.getHmsClient() == null) {
                             logger.error("Push message cannot be sent to HMS because HMS is not configured in push server.");
+                            outcome.addInternalFailure(ERROR_HMS_NOT_CONFIGURED);
                             arriveAndDeregisterPhaserForMode(phaser, mode);
                             continue;
                         }
                         final String token = device.getPushToken();
                         final PushMessageSendResult.PlatformResult platformResult = sendResult.getHms();
-                        pushSendingWorker.sendMessageToHms(pushClient.getHmsClient(), pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getPriority(), token, createPushSendingCallback(mode, device, platformResult, pushMessageObject, phaser));
+                        pushSendingWorker.sendMessageToHms(pushClient.getHmsClient(), pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getPriority(), token, createPushSendingCallback(mode, device, platformResult, pushMessageObject, phaser, outcome, MessageErrorSource.HMS));
                     }
                 }
             }
         }
         phaser.arriveAndAwaitAdvance();
-        return mode == Mode.SYNCHRONOUS ? sendResult : new BasePushMessageSendResult(mode);
+        if (mode != Mode.SYNCHRONOUS) {
+            return new BasePushMessageSendResult(mode);
+        }
+        outcomes.forEach(outcome -> sendResult.getMessages().add(outcome.toResult()));
+        return sendResult;
     }
 
-    private PushSendingCallback createPushSendingCallback(final Mode mode, final PushDeviceRegistrationEntity device, final PushMessageSendResult.PlatformResult platformResult, final PushMessageEntity pushMessageObject, final Phaser phaser) {
-        return sendingResult -> {
+    private PushSendingCallback createPushSendingCallback(final Mode mode, final PushDeviceRegistrationEntity device, final PushMessageSendResult.PlatformResult platformResult, final PushMessageEntity pushMessageObject, final Phaser phaser, final MessageOutcome outcome, final MessageErrorSource errorSource) {
+        return (sendingResult, errorCode) -> {
             try {
+                outcome.add(sendingResult, errorSource, errorCode);
                 switch (sendingResult) {
                     case OK -> {
                         platformResult.setSent(platformResult.getSent() + 1);
@@ -225,7 +252,7 @@ public class PushMessageSenderService {
     }
 
     private PushSendingCallback createPushSendingCallback(final String token, final PushMessageEntity pushMessageObject, final AppRelatedPushClient pushClient) {
-        return result -> {
+        return (result, errorCode) -> {
             switch (result) {
                 case OK -> updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.SENT);
                 case PENDING -> updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.PENDING);
@@ -335,4 +362,49 @@ public class PushMessageSenderService {
         }
     }
 
+
+    /**
+     * Collects results of sending a single push message to all its devices.
+     * Callbacks may be invoked concurrently from different threads.
+     */
+    private static final class MessageOutcome {
+
+        private final String extMessageId;
+        private int sent;
+        private int pending;
+        private PushMessageError firstError;
+
+        private MessageOutcome(final String extMessageId) {
+            this.extMessageId = extMessageId;
+        }
+
+        private synchronized void add(final PushSendingCallback.Result result, final MessageErrorSource source, final String errorCode) {
+            switch (result) {
+                case OK -> sent++;
+                case PENDING -> pending++;
+                case FAILED, FAILED_DELETE -> addFailure(source, errorCode != null ? errorCode : ERROR_UNKNOWN);
+            }
+        }
+
+        private synchronized void addInternalFailure(final String errorCode) {
+            addFailure(MessageErrorSource.INTERNAL, errorCode);
+        }
+
+        private void addFailure(final MessageErrorSource source, final String errorCode) {
+            if (firstError == null) {
+                firstError = new PushMessageError(source, errorCode);
+            }
+        }
+
+        private synchronized PushMessageResult toResult() {
+            if (sent > 0) {
+                return new PushMessageResult(extMessageId, MessageStatus.SENT, null);
+            }
+            if (pending > 0) {
+                return new PushMessageResult(extMessageId, MessageStatus.PENDING, null);
+            }
+            final PushMessageError error = firstError != null ? firstError : new PushMessageError(MessageErrorSource.INTERNAL, ERROR_UNKNOWN);
+            return new PushMessageResult(extMessageId, MessageStatus.FAILED, error);
+        }
+    }
 }

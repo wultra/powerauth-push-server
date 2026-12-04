@@ -1,0 +1,150 @@
+/*
+ * Copyright 2026 Wultra s.r.o.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.wultra.push.service;
+
+import com.github.benmanes.caffeine.cache.LoadingCache;
+import com.wultra.push.configuration.PushServiceConfiguration;
+import com.wultra.push.model.entity.*;
+import com.wultra.push.model.enumeration.MessageErrorSource;
+import com.wultra.push.model.enumeration.MessageStatus;
+import com.wultra.push.model.enumeration.Mode;
+import com.wultra.push.repository.PushDeviceRepository;
+import com.wultra.push.repository.dao.PushMessageDAO;
+import com.wultra.push.repository.model.AppCredentialsEntity;
+import com.wultra.push.repository.model.Platform;
+import com.wultra.push.repository.model.PushDeviceRegistrationEntity;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.when;
+
+/**
+ * Test for {@link PushMessageSenderService}.
+ *
+ * @author Lubos Racansky, lubos.racansky@wultra.com
+ */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class PushMessageSenderServiceTest {
+
+    private static final String APP_ID = "app";
+
+    @Mock
+    private PushSendingWorker pushSendingWorker;
+
+    @Mock
+    private PushDeviceRepository pushDeviceRepository;
+
+    @Mock
+    private PushMessageDAO pushMessageDAO;
+
+    @Mock
+    private LoadingCache<String, AppRelatedPushClient> appRelatedPushClientCache;
+
+    @Mock
+    private PushServiceConfiguration configuration;
+
+    @InjectMocks
+    private PushMessageSenderService tested;
+
+    @BeforeEach
+    void setUp() {
+        final AppCredentialsEntity credentials = new AppCredentialsEntity();
+        credentials.setId(1L);
+        final AppRelatedPushClient client = new AppRelatedPushClient();
+        client.setAppCredentials(credentials);
+        client.setFcmClient(org.mockito.Mockito.mock(com.wultra.push.service.fcm.FcmClient.class));
+        when(appRelatedPushClientCache.get(APP_ID)).thenReturn(client);
+    }
+
+    @Test
+    void testNoDevice() throws Exception {
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of());
+
+        final PushMessageSendResult result = (PushMessageSendResult) tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message("ext-1")));
+
+        assertEquals(1, result.getMessages().size());
+        final PushMessageResult messageResult = result.getMessages().get(0);
+        assertEquals("ext-1", messageResult.getExtMessageId());
+        assertEquals(MessageStatus.FAILED, messageResult.getStatus());
+        assertEquals(new PushMessageError(MessageErrorSource.INTERNAL, "NO_DEVICE"), messageResult.getError());
+    }
+
+    @Test
+    void testSentAndFailed() throws Exception {
+        final PushDeviceRegistrationEntity device = device();
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device));
+        final int[] call = {0};
+        doAnswer(invocation -> {
+            final PushSendingCallback callback = invocation.getArgument(5);
+            if (call[0]++ == 0) {
+                callback.didFinishSendingMessage(PushSendingCallback.Result.OK);
+            } else {
+                callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, "INVALID_ARGUMENT");
+            }
+            return null;
+        }).when(pushSendingWorker).sendMessageToFcm(any(), any(), any(), any(), anyString(), any());
+
+        final PushMessageSendResult result = (PushMessageSendResult) tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message("ext-1"), message("ext-2")));
+
+        assertEquals(2, result.getMessages().size());
+        assertEquals(new PushMessageResult("ext-1", MessageStatus.SENT, null), result.getMessages().get(0));
+        assertEquals(new PushMessageResult("ext-2", MessageStatus.FAILED, new PushMessageError(MessageErrorSource.FCM, "INVALID_ARGUMENT")), result.getMessages().get(1));
+        assertEquals(1, result.getFcm().getSent());
+        assertEquals(1, result.getFcm().getFailed());
+        assertEquals(2, result.getFcm().getTotal());
+    }
+
+    @Test
+    void testAsynchronousHasNoMessages() throws Exception {
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of());
+
+        final Object result = tested.sendPushMessage(APP_ID, Mode.ASYNCHRONOUS, List.of(message("ext-1")));
+
+        assertFalse(result instanceof PushMessageSendResult);
+    }
+
+    private static PushDeviceRegistrationEntity device() {
+        final PushDeviceRegistrationEntity device = new PushDeviceRegistrationEntity();
+        device.setPlatform(Platform.FCM);
+        device.setPushToken("token");
+        device.setActive(true);
+        return device;
+    }
+
+    private static PushMessage message(final String extMessageId) {
+        final PushMessageBody body = new PushMessageBody();
+        body.setTitle("title");
+        body.setBody("body");
+        final PushMessage message = new PushMessage();
+        message.setExtMessageId(extMessageId);
+        message.setUserId("user");
+        message.setBody(body);
+        return message;
+    }
+}

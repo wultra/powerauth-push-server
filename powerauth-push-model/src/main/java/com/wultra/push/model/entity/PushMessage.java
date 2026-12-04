@@ -27,6 +27,7 @@ import jakarta.validation.constraints.NotNull;
  */
 public class PushMessage {
 
+    private String extMessageId;
     private String userId;
     private String activationId;
     private Priority priority = Priority.HIGH;
@@ -38,6 +39,22 @@ public class PushMessage {
      */
     public PushMessage() {
         attributes = new PushMessageAttributes();
+    }
+
+    /**
+     * Get external message ID.
+     * @return External message ID, used to identify the message in the send result.
+     */
+    public String getExtMessageId() {
+        return extMessageId;
+    }
+
+    /**
+     * Set external message ID.
+     * @param extMessageId External message ID, optional, returned in the send result.
+     */
+    public void setExtMessageId(String extMessageId) {
+        this.extMessageId = extMessageId;
     }
 
     /**

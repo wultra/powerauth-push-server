@@ -69,7 +69,7 @@ class PushSendingWorkerTest {
         }).when(fcmClient).exchange(any(), anyBoolean(), any(), any());
 
         tested.sendMessageToFcm(fcmClient, new PushMessageBody(), new PushMessageAttributes(), Priority.HIGH, "dummyToken", callback);
-        verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE);
+        verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, "INVALID_ARGUMENT");
     }
 
 }

@@ -54,5 +54,15 @@ public interface PushSendingCallback {
      *
      * @param result Result of the push message sending.
      */
-    void didFinishSendingMessage(Result result);
+    default void didFinishSendingMessage(Result result) {
+        didFinishSendingMessage(result, null);
+    }
+
+    /**
+     * Called after the push message sending attempt is made.
+     *
+     * @param result Result of the push message sending.
+     * @param errorCode Code of the error reported by the push provider, or {@code null} when not available.
+     */
+    void didFinishSendingMessage(Result result, String errorCode);
 }
