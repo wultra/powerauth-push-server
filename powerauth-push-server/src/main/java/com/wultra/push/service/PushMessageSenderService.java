@@ -177,12 +177,9 @@ public class PushMessageSenderService {
                         }
                     } catch (RuntimeException | PushServerException e) {
                         logger.error("Push message cannot be prepared for sending: {}", e.getMessage(), e);
-                        final PlatformCounters counters = switch (platform) {
-                            case IOS, APNS -> apnsCounters;
-                            case ANDROID, FCM -> fcmCounters;
-                            case HUAWEI, HMS -> hmsCounters;
-                        };
-                        createPushSendingCallback(sendingContext, counters, MessageErrorSource.INTERNAL).didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_MESSAGE_PREPARATION);
+                        delivery.addInternalFailure(ERROR_MESSAGE_PREPARATION);
+                        updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.FAILED);
+                        arriveAndDeregisterPhaserForMode(phaser, mode);
                     }
                 }
             }

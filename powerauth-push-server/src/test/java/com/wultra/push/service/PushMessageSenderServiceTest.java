@@ -301,9 +301,9 @@ class PushMessageSenderServiceTest {
                         .externalMessageId("ext-2")
                         .status(MessageStatus.SENT)
                         .build()), result.getMessages());
-        assertEquals(1, result.getFcm().getFailed());
+        assertEquals(0, result.getFcm().getFailed());
         assertEquals(1, result.getFcm().getSent());
-        assertEquals(2, result.getFcm().getTotal());
+        assertEquals(1, result.getFcm().getTotal());
     }
 
     @Test
