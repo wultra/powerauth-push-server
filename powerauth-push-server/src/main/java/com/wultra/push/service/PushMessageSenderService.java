@@ -69,6 +69,7 @@ public class PushMessageSenderService {
     private static final String ERROR_FCM_NOT_CONFIGURED = "FCM_NOT_CONFIGURED";
     private static final String ERROR_HMS_NOT_CONFIGURED = "HMS_NOT_CONFIGURED";
     private static final String ERROR_APNS_ENVIRONMENT_MISMATCH = "APNS_ENVIRONMENT_MISMATCH";
+    private static final String ERROR_MESSAGE_PREPARATION = "MESSAGE_PREPARATION_FAILED";
     private static final String ERROR_UNKNOWN = "UNKNOWN";
 
     /**
@@ -135,43 +136,53 @@ public class PushMessageSenderService {
                             .build();
 
                     final Platform platform = device.getPlatform();
-                    if (platform == Platform.IOS || platform == Platform.APNS) {
-                        final String apnsEnvironment = resolveApnsEnvironment(device.getEnvironment(), appCredentials.getApnsEnvironment());
-                        if (apnsEnvironment == null) {
-                            final PushSendingCallback callback = createPushSendingCallback(sendingContext, apnsCounters, MessageErrorSource.INTERNAL);
-                            logger.error("Push message cannot be sent because APNs development host is requested, however the server is in production mode. Check configuration of application property 'powerauth.push.service.apns.useDevelopment'.");
-                            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_APNS_ENVIRONMENT_MISMATCH);
-                            continue;
+                    try {
+                        if (platform == Platform.IOS || platform == Platform.APNS) {
+                            final String apnsEnvironment = resolveApnsEnvironment(device.getEnvironment(), appCredentials.getApnsEnvironment());
+                            if (apnsEnvironment == null) {
+                                final PushSendingCallback callback = createPushSendingCallback(sendingContext, apnsCounters, MessageErrorSource.INTERNAL);
+                                logger.error("Push message cannot be sent because APNs development host is requested, however the server is in production mode. Check configuration of application property 'powerauth.push.service.apns.useDevelopment'.");
+                                callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_APNS_ENVIRONMENT_MISMATCH);
+                                continue;
+                            }
+                            final ApnsClient apnsClient = ApnsEnvironment.PRODUCTION.getKey().equals(apnsEnvironment) ? pushClient.getApnsClientProduction() : pushClient.getApnsClientDevelopment();
+                            if (apnsClient == null) {
+                                logger.error("Push message cannot be sent to APNs because APNs is not configured in push server.");
+                                delivery.addInternalFailure(ERROR_APNS_NOT_CONFIGURED);
+                                arriveAndDeregisterPhaserForMode(phaser, mode);
+                                continue;
+                            }
+                            final PushSendingCallback callback = createPushSendingCallback(sendingContext, apnsCounters, MessageErrorSource.APNS);
+                            pushSendingWorker.sendMessageToApns(apnsClient, pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getPriority(), device.getPushToken(), pushClient.getAppCredentials().getApnsBundle(), callback);
+                        } else if (platform == Platform.ANDROID || platform == Platform.FCM) {
+                            if (pushClient.getFcmClient() == null) {
+                                logger.error("Push message cannot be sent to FCM because FCM is not configured in push server.");
+                                delivery.addInternalFailure(ERROR_FCM_NOT_CONFIGURED);
+                                arriveAndDeregisterPhaserForMode(phaser, mode);
+                                continue;
+                            }
+                            final String token = device.getPushToken();
+                            final PushSendingCallback callback = createPushSendingCallback(sendingContext, fcmCounters, MessageErrorSource.FCM);
+                            pushSendingWorker.sendMessageToFcm(pushClient.getFcmClient(), pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getPriority(), token, callback);
+                        } else if (platform == Platform.HUAWEI || platform == Platform.HMS) {
+                            if (pushClient.getHmsClient() == null) {
+                                logger.error("Push message cannot be sent to HMS because HMS is not configured in push server.");
+                                delivery.addInternalFailure(ERROR_HMS_NOT_CONFIGURED);
+                                arriveAndDeregisterPhaserForMode(phaser, mode);
+                                continue;
+                            }
+                            final String token = device.getPushToken();
+                            final PushSendingCallback callback = createPushSendingCallback(sendingContext, hmsCounters, MessageErrorSource.HMS);
+                            pushSendingWorker.sendMessageToHms(pushClient.getHmsClient(), pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getPriority(), token, callback);
                         }
-                        final ApnsClient apnsClient = ApnsEnvironment.PRODUCTION.getKey().equals(apnsEnvironment) ? pushClient.getApnsClientProduction() : pushClient.getApnsClientDevelopment();
-                        if (apnsClient == null) {
-                            logger.error("Push message cannot be sent to APNs because APNs is not configured in push server.");
-                            delivery.addInternalFailure(ERROR_APNS_NOT_CONFIGURED);
-                            arriveAndDeregisterPhaserForMode(phaser, mode);
-                            continue;
-                        }
-                        final PushSendingCallback callback = createPushSendingCallback(sendingContext, apnsCounters, MessageErrorSource.APNS);
-                        pushSendingWorker.sendMessageToApns(apnsClient, pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getPriority(), device.getPushToken(), pushClient.getAppCredentials().getApnsBundle(), callback);
-                    } else if (platform == Platform.ANDROID || platform == Platform.FCM) {
-                        if (pushClient.getFcmClient() == null) {
-                            logger.error("Push message cannot be sent to FCM because FCM is not configured in push server.");
-                            delivery.addInternalFailure(ERROR_FCM_NOT_CONFIGURED);
-                            arriveAndDeregisterPhaserForMode(phaser, mode);
-                            continue;
-                        }
-                        final String token = device.getPushToken();
-                        final PushSendingCallback callback = createPushSendingCallback(sendingContext, fcmCounters, MessageErrorSource.FCM);
-                        pushSendingWorker.sendMessageToFcm(pushClient.getFcmClient(), pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getPriority(), token, callback);
-                    } else if (platform == Platform.HUAWEI || platform == Platform.HMS) {
-                        if (pushClient.getHmsClient() == null) {
-                            logger.error("Push message cannot be sent to HMS because HMS is not configured in push server.");
-                            delivery.addInternalFailure(ERROR_HMS_NOT_CONFIGURED);
-                            arriveAndDeregisterPhaserForMode(phaser, mode);
-                            continue;
-                        }
-                        final String token = device.getPushToken();
-                        final PushSendingCallback callback = createPushSendingCallback(sendingContext, hmsCounters, MessageErrorSource.HMS);
-                        pushSendingWorker.sendMessageToHms(pushClient.getHmsClient(), pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getPriority(), token, callback);
+                    } catch (RuntimeException | PushServerException e) {
+                        logger.error("Push message cannot be prepared for sending: {}", e.getMessage(), e);
+                        final PlatformCounters counters = switch (platform) {
+                            case IOS, APNS -> apnsCounters;
+                            case ANDROID, FCM -> fcmCounters;
+                            case HUAWEI, HMS -> hmsCounters;
+                        };
+                        createPushSendingCallback(sendingContext, counters, MessageErrorSource.INTERNAL).didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_MESSAGE_PREPARATION);
                     }
                 }
             }
