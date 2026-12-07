@@ -342,6 +342,23 @@ class PushMessageSenderServiceTest {
     }
 
     @Test
+    void testPersistenceFailureOfFailedStatusIsNotPropagated() throws Exception {
+        final PushDeviceRegistrationEntity inactive = device();
+        inactive.setActive(false);
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(inactive));
+        when(configuration.isMessageStorageEnabled()).thenReturn(true);
+        when(pushMessageDAO.storePushMessageObject(any(), any(), anyString(), any(), any())).thenReturn(new PushMessageEntity());
+        doThrow(new IllegalStateException("db down")).when(pushMessageDAO).save(any());
+        final PushMessage message = message("ext-1");
+        message.getAttributes().setPersonal(true);
+
+        final PushMessageSendResult result = (PushMessageSendResult) tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message));
+
+        assertEquals(1, result.getMessages().size());
+        assertEquals(PushMessageError.builder().source(MessageErrorSource.INTERNAL).code("DEVICE_INACTIVE").build(), result.getMessages().get(0).error());
+    }
+
+    @Test
     void testAsynchronousHasNoMessages() throws Exception {
         when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of());
 

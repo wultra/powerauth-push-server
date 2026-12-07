@@ -356,10 +356,16 @@ public class PushMessageSenderService {
 
     /**
      * Record a failure that happened before the provider was contacted, the stored message must not stay pending.
+     * A failure to persist the status is logged and not propagated, so that the failure is always recorded in the
+     * delivery and the remaining batch continues.
      */
     private void failInternally(final MessageDelivery delivery, final PushMessageEntity pushMessageObject, final String errorCode) {
         delivery.addInternalFailure(errorCode);
-        updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.FAILED);
+        try {
+            updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.FAILED);
+        } catch (Exception e) {
+            logger.error("Unable to persist failed status of the push message: {}", e.getMessage(), e);
+        }
     }
 
     /**
