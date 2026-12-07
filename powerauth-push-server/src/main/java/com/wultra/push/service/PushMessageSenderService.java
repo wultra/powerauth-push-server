@@ -121,7 +121,7 @@ public class PushMessageSenderService {
                 final boolean isMessagePersonal = pushMessage.getAttributes() != null && pushMessage.getAttributes().getPersonal();
                 final boolean isDeviceActive = device.getActive();
                 if (isMessagePersonal && !isDeviceActive) {
-                    delivery.addInternalFailure(ERROR_DEVICE_INACTIVE);
+                    failInternally(delivery, pushMessageObject, ERROR_DEVICE_INACTIVE);
                 } else {
 
                     // Register phaser for synchronization
@@ -148,7 +148,7 @@ public class PushMessageSenderService {
                             final ApnsClient apnsClient = ApnsEnvironment.PRODUCTION.getKey().equals(apnsEnvironment) ? pushClient.getApnsClientProduction() : pushClient.getApnsClientDevelopment();
                             if (apnsClient == null) {
                                 logger.error("Push message cannot be sent to APNs because APNs is not configured in push server.");
-                                delivery.addInternalFailure(ERROR_APNS_NOT_CONFIGURED);
+                                failInternally(delivery, pushMessageObject, ERROR_APNS_NOT_CONFIGURED);
                                 arriveAndDeregisterPhaserForMode(phaser, mode);
                                 continue;
                             }
@@ -157,7 +157,7 @@ public class PushMessageSenderService {
                         } else if (platform == Platform.ANDROID || platform == Platform.FCM) {
                             if (pushClient.getFcmClient() == null) {
                                 logger.error("Push message cannot be sent to FCM because FCM is not configured in push server.");
-                                delivery.addInternalFailure(ERROR_FCM_NOT_CONFIGURED);
+                                failInternally(delivery, pushMessageObject, ERROR_FCM_NOT_CONFIGURED);
                                 arriveAndDeregisterPhaserForMode(phaser, mode);
                                 continue;
                             }
@@ -167,7 +167,7 @@ public class PushMessageSenderService {
                         } else if (platform == Platform.HUAWEI || platform == Platform.HMS) {
                             if (pushClient.getHmsClient() == null) {
                                 logger.error("Push message cannot be sent to HMS because HMS is not configured in push server.");
-                                delivery.addInternalFailure(ERROR_HMS_NOT_CONFIGURED);
+                                failInternally(delivery, pushMessageObject, ERROR_HMS_NOT_CONFIGURED);
                                 arriveAndDeregisterPhaserForMode(phaser, mode);
                                 continue;
                             }
@@ -177,8 +177,7 @@ public class PushMessageSenderService {
                         }
                     } catch (RuntimeException | PushServerException e) {
                         logger.error("Push message cannot be prepared for sending: {}", e.getMessage(), e);
-                        delivery.addInternalFailure(ERROR_MESSAGE_PREPARATION);
-                        updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.FAILED);
+                        failInternally(delivery, pushMessageObject, ERROR_MESSAGE_PREPARATION);
                         arriveAndDeregisterPhaserForMode(phaser, mode);
                     }
                 }
@@ -355,8 +354,18 @@ public class PushMessageSenderService {
         return null;
     }
 
-    // Update push message status and persist it in case entity is not null
-    private void updateStatusAndPersist(PushMessageEntity pushMessageObject, PushMessageEntity.Status status) {
+    /**
+     * Record a failure that happened before the provider was contacted, the stored message must not stay pending.
+     */
+    private void failInternally(final MessageDelivery delivery, final PushMessageEntity pushMessageObject, final String errorCode) {
+        delivery.addInternalFailure(errorCode);
+        updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.FAILED);
+    }
+
+    /**
+     * Update push message status and persist it in case entity is not null.
+     */
+    private void updateStatusAndPersist(final PushMessageEntity pushMessageObject, final PushMessageEntity.Status status) {
         if (pushMessageObject != null) {
             pushMessageObject.setStatus(status);
             pushMessageDAO.save(pushMessageObject);

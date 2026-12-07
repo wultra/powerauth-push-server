@@ -26,6 +26,7 @@ import com.wultra.push.repository.dao.PushMessageDAO;
 import com.wultra.push.repository.model.AppCredentialsEntity;
 import com.wultra.push.repository.model.Platform;
 import com.wultra.push.repository.model.PushDeviceRegistrationEntity;
+import com.wultra.push.repository.model.PushMessageEntity;
 import com.wultra.push.service.fcm.FcmClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -304,6 +305,40 @@ class PushMessageSenderServiceTest {
         assertEquals(0, result.getFcm().getFailed());
         assertEquals(1, result.getFcm().getSent());
         assertEquals(1, result.getFcm().getTotal());
+    }
+
+    @Test
+    void testStoredMessageIsFailedWhenProviderNotConfigured() throws Exception {
+        final PushDeviceRegistrationEntity device = device();
+        device.setPlatform(Platform.APNS);
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device));
+        final PushMessageEntity stored = new PushMessageEntity();
+        stored.setStatus(PushMessageEntity.Status.PENDING);
+        when(configuration.isMessageStorageEnabled()).thenReturn(true);
+        when(pushMessageDAO.storePushMessageObject(any(), any(), anyString(), any(), any())).thenReturn(stored);
+
+        tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message("ext-1")));
+
+        assertEquals(PushMessageEntity.Status.FAILED, stored.getStatus());
+        verify(pushMessageDAO).save(stored);
+    }
+
+    @Test
+    void testStoredMessageIsFailedWhenDeviceInactive() throws Exception {
+        final PushDeviceRegistrationEntity device = device();
+        device.setActive(false);
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device));
+        final PushMessageEntity stored = new PushMessageEntity();
+        stored.setStatus(PushMessageEntity.Status.PENDING);
+        when(configuration.isMessageStorageEnabled()).thenReturn(true);
+        when(pushMessageDAO.storePushMessageObject(any(), any(), anyString(), any(), any())).thenReturn(stored);
+        final PushMessage message = message("ext-1");
+        message.getAttributes().setPersonal(true);
+
+        tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message));
+
+        assertEquals(PushMessageEntity.Status.FAILED, stored.getStatus());
+        verify(pushMessageDAO).save(stored);
     }
 
     @Test
