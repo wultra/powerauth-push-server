@@ -34,7 +34,7 @@ public class PushMessage {
     /**
      * External message ID, optional. Returned in the send result to identify the message.
      */
-    @Schema(description = "External message ID, optional. Returned in the send result to identify the message.", example = "msg-001")
+    @Schema(description = "External message ID, optional. Returned in the send result to identify the message.", maxLength = 256, example = "msg-001")
     private String externalMessageId;
 
     /**
