@@ -115,3 +115,11 @@ COMMENT ON COLUMN push_app_credentials.hms_client_id IS 'Huawei OAuth 2.0 Client
 COMMENT ON COLUMN push_app_credentials.hms_client_secret IS 'Huawei OAuth 2.0 Client Secret.';
 
 -- Changeset powerauth-push-server/1.7.x/20240222-add-tag-1.7.0.xml::1::Lubos Racansky
+
+-- Changeset powerauth-push-server/2.3.x/20261208-push-message-external-message-id.xml::1::Lubos Racansky
+-- Add column external_message_id to push_message table
+ALTER TABLE push_message ADD external_message_id VARCHAR(256);
+
+-- Changeset powerauth-push-server/2.3.x/20261208-push-message-external-message-id.xml::2::Lubos Racansky
+-- Add index on external_message_id column of push_message table
+CREATE INDEX push_message_external_message_id_idx ON push_message (external_message_id);

@@ -349,7 +349,7 @@ public class PushMessageSenderService {
     // Store push message in case storing of push messages is enabled
     private PushMessageEntity storePushMessage(PushMessage pushMessage, PushDeviceRegistrationEntity device) throws PushServerException {
         if (configuration.isMessageStorageEnabled()) {
-            return pushMessageDAO.storePushMessageObject(pushMessage.getBody(), pushMessage.getAttributes(), pushMessage.getUserId(), pushMessage.getActivationId(), device.getId());
+            return pushMessageDAO.storePushMessageObject(pushMessage, device.getId());
         }
         return null;
     }

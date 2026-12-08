@@ -1,13 +1,25 @@
 # Migration from 2.2.x to 2.3.x
 
-No database or configuration changes are necessary for update of Push Server version from `2.2.x` to `2.3.0`.
+## Database Changes
+
+The column `external_message_id` and the index `push_message_external_message_id_idx` are added to the table `push_message`. The column stores the optional `externalMessageId` of the sent message, existing records keep `NULL`.
+
+For convenience, you can use liquibase for your database migration.
+
+If you prefer to make manual DB schema changes, please use the following SQL scripts:
+
+- [PostgreSQL script](./sql/postgresql/migration_2.2.0_2.3.0.sql)
+- [Oracle script](./sql/oracle/migration_2.2.0_2.3.0.sql)
+- [MSSQL script](./sql/mssql/migration_2.2.0_2.3.0.sql)
+
+No configuration changes are necessary for update of Push Server version from `2.2.x` to `2.3.0`.
 
 
 ## Push Message Send Response
 
 The response of `POST /push/message/send` and `POST /push/message/batch/send` (`SYNCHRONOUS` mode) now contains the `messages` list with the result of each individual message. The existing `apns`, `fcm` and `hms` counters are unchanged.
 
-The request message accepts a new optional `externalMessageId`, which is returned in the corresponding item of `messages` so that the caller can identify the message.
+The request message accepts a new optional `externalMessageId`, which is returned in the corresponding item of `messages` so that the caller can identify the message. The value is also stored in the database together with the sent message.
 
 ```json
 "messages": [

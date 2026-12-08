@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.9.xsd">
+
+    <changeSet id="1" logicalFilePath="powerauth-push-server/2.3.x/20261208-push-message-external-message-id.xml" author="Lubos Racansky">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="push_message" columnName="external_message_id"/>
+            </not>
+        </preConditions>
+        <comment>Add column external_message_id to push_message table</comment>
+        <addColumn tableName="push_message">
+            <column name="external_message_id" type="varchar(256)" />
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="2" logicalFilePath="powerauth-push-server/2.3.x/20261208-push-message-external-message-id.xml" author="Lubos Racansky">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <indexExists tableName="push_message" indexName="push_message_external_message_id_idx"/>
+            </not>
+        </preConditions>
+        <comment>Create index on push_message.external_message_id</comment>
+        <createIndex tableName="push_message" indexName="push_message_external_message_id_idx">
+            <column name="external_message_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

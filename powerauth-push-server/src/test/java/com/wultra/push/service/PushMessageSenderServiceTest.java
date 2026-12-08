@@ -315,7 +315,7 @@ class PushMessageSenderServiceTest {
         final PushMessageEntity stored = new PushMessageEntity();
         stored.setStatus(PushMessageEntity.Status.PENDING);
         when(configuration.isMessageStorageEnabled()).thenReturn(true);
-        when(pushMessageDAO.storePushMessageObject(any(), any(), anyString(), any(), any())).thenReturn(stored);
+        when(pushMessageDAO.storePushMessageObject(any(PushMessage.class), any())).thenReturn(stored);
 
         tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message("ext-1")));
 
@@ -331,7 +331,7 @@ class PushMessageSenderServiceTest {
         final PushMessageEntity stored = new PushMessageEntity();
         stored.setStatus(PushMessageEntity.Status.PENDING);
         when(configuration.isMessageStorageEnabled()).thenReturn(true);
-        when(pushMessageDAO.storePushMessageObject(any(), any(), anyString(), any(), any())).thenReturn(stored);
+        when(pushMessageDAO.storePushMessageObject(any(PushMessage.class), any())).thenReturn(stored);
         final PushMessage message = message("ext-1");
         message.getAttributes().setPersonal(true);
 
@@ -347,7 +347,7 @@ class PushMessageSenderServiceTest {
         inactive.setActive(false);
         when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(inactive));
         when(configuration.isMessageStorageEnabled()).thenReturn(true);
-        when(pushMessageDAO.storePushMessageObject(any(), any(), anyString(), any(), any())).thenReturn(new PushMessageEntity());
+        when(pushMessageDAO.storePushMessageObject(any(PushMessage.class), any())).thenReturn(new PushMessageEntity());
         doThrow(new IllegalStateException("db down")).when(pushMessageDAO).save(any());
         final PushMessage message = message("ext-1");
         message.getAttributes().setPersonal(true);
@@ -356,6 +356,20 @@ class PushMessageSenderServiceTest {
 
         assertEquals(1, result.getMessages().size());
         assertEquals(PushMessageError.builder().source(MessageErrorSource.INTERNAL).code("DEVICE_INACTIVE").build(), result.getMessages().get(0).error());
+    }
+
+    @Test
+    void testExternalMessageIdIsStored() throws Exception {
+        final PushDeviceRegistrationEntity device = device();
+        device.setPlatform(Platform.APNS);
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device));
+        when(configuration.isMessageStorageEnabled()).thenReturn(true);
+        when(pushMessageDAO.storePushMessageObject(any(PushMessage.class), any())).thenReturn(new PushMessageEntity());
+        final PushMessage message = message("ext-1");
+
+        tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message));
+
+        verify(pushMessageDAO).storePushMessageObject(message, device.getId());
     }
 
     @Test

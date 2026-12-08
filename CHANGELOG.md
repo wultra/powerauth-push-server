@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Added optional `externalMessageId` to `PushMessage` and per-message results (`messages`) to the push message send response [(#1201)](https://github.com/wultra/powerauth-push-server/issues/1201)
+- Added optional `externalMessageId` to `PushMessage` and per-message results (`messages`) to the push message send response, `externalMessageId` is stored with the message in the `push_message` table [(#1201)](https://github.com/wultra/powerauth-push-server/issues/1201)
 
 ### Fixed
 

@@ -402,7 +402,7 @@ Send a single push message to given user via provided application, optionally to
 - `appId` - Application that user/s is/are using.
 - `mode` - Mode of sending, default value is `SYNCHRONOUS` (response waits for all messages being sent), you can use `ASYNCHRONOUS` (return response immediately).
 - `message` - Body for notification creating.
-    - `externalMessageId` - Optional external identifier of the message, returned in the `messages` list of the response so that the caller can identify the message. The maximum length is 256 characters.
+    - `externalMessageId` - Optional external identifier of the message, returned in the `messages` list of the response so that the caller can identify the message. The maximum length is 256 characters. When storing of messages is enabled, the value is stored together with the message.
     - `activationId` - Identifier of specific activation, that usually corresponds to the device.
     - `userId` - Identifier of user.
     - `priority` - Priority of the message, `NORMAL` or `HIGH` (default).
