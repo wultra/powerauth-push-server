@@ -17,6 +17,7 @@ package com.wultra.push.repository.dao;
 
 import com.wultra.push.model.entity.PushMessage;
 import com.wultra.push.model.entity.PushMessageBody;
+import com.wultra.push.repository.model.PushMessageEntity;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,13 +65,14 @@ class PushMessageDAOTest {
     }
 
     @Test
-    void testStorePushMessageObject_campaignHasNoExternalMessageId() throws Exception {
-        final PushMessage message = message("ignored");
+    void testStorePushMessageObject_nullAttributes() throws Exception {
+        final PushMessage message = message(null);
+        message.setAttributes(null);
 
-        final Long id = tested.storePushMessageObject(message.getBody(), message.getAttributes(), "user", null, DEVICE_ID).getId();
-        entityManager.flush();
+        final PushMessageEntity entity = tested.storePushMessageObject(message, DEVICE_ID);
 
-        assertNull(loadExternalMessageId(id));
+        assertEquals(Boolean.FALSE, entity.getPersonal());
+        assertEquals(Boolean.FALSE, entity.getSilent());
     }
 
     private String loadExternalMessageId(final Long id) {

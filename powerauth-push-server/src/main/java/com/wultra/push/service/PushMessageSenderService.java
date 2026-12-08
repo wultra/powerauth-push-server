@@ -273,7 +273,13 @@ public class PushMessageSenderService {
     public void sendCampaignMessage(final String appId, final Platform platform, final String environment, final String token, final PushMessageBody pushMessageBody, final PushMessageAttributes attributes, final Priority priority, final String userId, final Long deviceId, final String activationId) throws PushServerException {
         final AppRelatedPushClient pushClient = prepareClients(appId);
 
-        final PushMessageEntity pushMessageObject = pushMessageDAO.storePushMessageObject(pushMessageBody, attributes, userId, activationId, deviceId);
+        final PushMessage pushMessage = new PushMessage();
+        pushMessage.setUserId(userId);
+        pushMessage.setActivationId(activationId);
+        pushMessage.setAttributes(attributes);
+        pushMessage.setBody(pushMessageBody);
+
+        final PushMessageEntity pushMessageObject = pushMessageDAO.storePushMessageObject(pushMessage, deviceId);
 
         switch (platform) {
             case IOS, APNS -> {
