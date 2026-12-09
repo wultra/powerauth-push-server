@@ -140,7 +140,7 @@ Switching an application is a coordinated cutover. Registrations of the old type
 
 1. Upgrade Push Server, including the database migration. All applications stay in the `REGISTRATION_TOKEN` mode.
 2. Prepare a mobile application version that registers FIDs using the existing [device registration endpoints](./Push-Server-API.md#create-device), and make sure old application versions stop registering registration tokens.
-3. Pause sending push messages and campaigns for the application.
+3. Pause sending push messages and campaigns for the application and wait until the messages being sent, including asynchronous ones, are finished.
 4. Switch the configuration:
     ```sh
     curl --request POST \
@@ -154,12 +154,17 @@ Switching an application is a coordinated cutover. Registrations of the old type
       }
     }'
     ```
-    Push clients are cached. The node handling the request refreshes its cache immediately, other nodes after `powerauth.push.service.clients.cache.refreshAfterWrite`. Make sure all nodes use the new configuration before resuming, e.g. by waiting for the refresh interval or restarting the nodes. If you change the database directly, update `timestamp_last_updated` as well, otherwise the cached clients are not refreshed.
-5. Optionally, clean up the old registrations manually, see below.
-6. Let the devices register FIDs and resume sending.
+    If you change the database directly, update `timestamp_last_updated` as well.
+5. Restart all Push Server nodes, e.g. by a rolling restart.
+    Push clients are cached and only the node handling the request refreshes its cache immediately.
+    Other nodes refresh the cache lazily: after `powerauth.push.service.clients.cache.refreshAfterWrite` elapses, the first access still uses the old client and only triggers the reload.
+    Waiting for the refresh interval is therefore not sufficient.
+6. Optionally, clean up the old registrations manually, see below.
+7. Let the devices register FIDs and resume sending.
 
 Push messages sent to the old registration tokens after the switch fail.
 FCM reports such failures with `UNREGISTERED` or `INVALID_ARGUMENT` errors and Push Server deletes the affected registrations, as it does for any invalid registration.
+A registration that has been updated with a new identifier meanwhile is kept.
 There is no other automatic cleanup.
 
 Rollback to `REGISTRATION_TOKEN` is the same procedure in the opposite direction.
@@ -191,7 +196,7 @@ curl --request DELETE \
 
 Set the `appId` value for the Push Server application ID you want to delete.
 
-Removing the FCM configuration resets the FCM registration type to `REGISTRATION_TOKEN`.
+Removing the FCM configuration preserves the FCM registration type, because the device registrations are kept.
 
 ### Update HMS Configuration
 

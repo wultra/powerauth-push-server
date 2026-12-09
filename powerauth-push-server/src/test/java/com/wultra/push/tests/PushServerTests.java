@@ -533,7 +533,26 @@ class PushServerTests {
         assertEquals(FcmRegistrationType.FID, fetchFcmRegistrationType(appId), "Deprecated endpoint must preserve the current setting");
 
         assertEquals("OK", pushServerClient.removeFcm(appId).getStatus());
-        assertEquals(FcmRegistrationType.REGISTRATION_TOKEN, appCredentialsRepository.findFirstByAppId(appId).orElseThrow().getFcmRegistrationType());
+        assertEquals(FcmRegistrationType.FID, appCredentialsRepository.findFirstByAppId(appId).orElseThrow().getFcmRegistrationType(), "Removing credentials must preserve the registration type");
+    }
+
+    @Test
+    void deleteByIdAndPushTokenKeepsUpdatedRegistrationTest() throws Exception {
+        final String appId = powerAuthTestClient.getApplicationId();
+        final CreateDeviceRequest request = CreateDeviceRequest.builder()
+                .appId(appId)
+                .token(MOCK_PUSH_TOKEN)
+                .platform(MobilePlatform.FCM)
+                .activationId(powerAuthTestClient.getActivationId())
+                .build();
+        assertTrue(pushServerClient.createDevice(request));
+        final PushDeviceRegistrationEntity device = pushDeviceRepository.findByAppCredentialsAppIdAndPushToken(appId, MOCK_PUSH_TOKEN).get(0);
+
+        pushDeviceRepository.deleteByIdAndPushToken(device.getId(), "old-token");
+        assertTrue(pushDeviceRepository.findById(device.getId()).isPresent(), "Registration with a different token must be kept");
+
+        pushDeviceRepository.deleteByIdAndPushToken(device.getId(), MOCK_PUSH_TOKEN);
+        assertFalse(pushDeviceRepository.findById(device.getId()).isPresent());
     }
 
     @Test

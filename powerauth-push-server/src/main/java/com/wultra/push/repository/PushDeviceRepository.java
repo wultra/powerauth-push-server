@@ -85,4 +85,14 @@ public interface PushDeviceRepository extends CrudRepository<PushDeviceRegistrat
     @Query("DELETE FROM PushDeviceRegistrationEntity d WHERE d.appCredentials.id = ?1 AND d.pushToken = ?2")
     void deleteAllByAppCredentialsIdAndPushToken(Long rid, String pushToken);
 
+    /**
+     * Delete the record by ID only if it still has the given push token.
+     * The registration may be updated with a new token concurrently, such a registration must be kept.
+     * @param id Device registration ID.
+     * @param pushToken Push token the message was sent to.
+     */
+    @Modifying
+    @Query("DELETE FROM PushDeviceRegistrationEntity d WHERE d.id = ?1 AND d.pushToken = ?2")
+    void deleteByIdAndPushToken(Long id, String pushToken);
+
 }

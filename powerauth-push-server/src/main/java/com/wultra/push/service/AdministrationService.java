@@ -262,7 +262,7 @@ public class AdministrationService {
     }
 
     /**
-     * Remove FCM application credentials and reset the registration type to {@link FcmRegistrationType#REGISTRATION_TOKEN}.
+     * Remove FCM application credentials. The registration type is preserved because the device registrations are kept.
      *
      * @param appId Application identifier.
      * @throws PushServerException Thrown when application credentials entity does not exist.
@@ -271,7 +271,6 @@ public class AdministrationService {
         final AppCredentialsEntity appCredentialsEntity = findAppCredentialsByAppId(appId);
         appCredentialsEntity.setFcmPrivateKey(null);
         appCredentialsEntity.setFcmProjectId(null);
-        appCredentialsEntity.setFcmRegistrationType(FcmRegistrationType.REGISTRATION_TOKEN);
         appCredentialsEntity.setTimestampLastUpdated(LocalDateTime.now());
         appCredentialsRepository.save(appCredentialsEntity);
         refreshCacheAfterCommit(appCredentialsEntity.getAppId());

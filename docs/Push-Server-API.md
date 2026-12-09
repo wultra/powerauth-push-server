@@ -1477,7 +1477,7 @@ Update an FCM configuration.
   - `REGISTRATION_TOKEN` - classic FCM registration token, sent in the `token` field of the FCM message.
   - `FID` - Firebase Installation ID, sent in the `fid` field of the FCM message.
 
-  When the value is not specified, the current setting is preserved. A new FCM configuration defaults to `REGISTRATION_TOKEN`. Removing the FCM configuration resets the value to `REGISTRATION_TOKEN`. Mixing both types within one application is not supported. See [FCM Registration Type](./Push-Server-Administration.md#fcm-registration-type) before switching.
+  When the value is not specified, the current setting is preserved. A new FCM configuration defaults to `REGISTRATION_TOKEN`. Removing the FCM configuration preserves the value. Mixing both types within one application is not supported. See [FCM Registration Type](./Push-Server-Administration.md#fcm-registration-type) before switching.
 
 #### Response 200
 
