@@ -442,14 +442,6 @@ Send a single push message to given user via provided application, optionally to
         {
           "externalMessageId": "msg-001",
           "status": "sent"
-        },
-        {
-          "externalMessageId": "msg-002",
-          "status": "failed",
-          "error": {
-            "source": "apns",
-            "code": "BadDeviceToken"
-          }
         }
       ]
     }
@@ -572,8 +564,8 @@ Sends a message batch - each item in the batch represents a message to given use
       "apns": {
         "sent": 1,
         "pending": 0,
-        "failed": 0,
-        "total": 1
+        "failed": 1,
+        "total": 2
       },
       "fcm": {
         "sent": 1,
