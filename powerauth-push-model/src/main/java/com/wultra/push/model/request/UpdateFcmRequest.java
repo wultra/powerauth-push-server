@@ -15,6 +15,7 @@
  */
 package com.wultra.push.model.request;
 
+import com.wultra.push.model.enumeration.FcmRegistrationType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import lombok.*;
@@ -52,5 +53,11 @@ public class UpdateFcmRequest {
     @NotBlank
     @Schema(description = "Base64 encoded FCM private key.")
     private String privateKeyBase64;
+
+    /**
+     * Type of FCM device identifier. When {@code null}, the current application setting is preserved.
+     */
+    @Schema(description = "Type of FCM device identifier used by all devices of the application. When not specified, the current setting is preserved; new FCM configuration defaults to REGISTRATION_TOKEN.")
+    private FcmRegistrationType registrationType;
 
 }

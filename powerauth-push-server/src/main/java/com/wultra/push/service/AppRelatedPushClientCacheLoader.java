@@ -100,7 +100,7 @@ public class AppRelatedPushClientCacheLoader implements CacheLoader<String, AppR
         }
 
         if (credentials.getFcmPrivateKey() != null) {
-            final FcmClient fcmClient = pushSendingWorker.prepareFcmClient(credentials.getFcmProjectId(), credentials.getFcmPrivateKey());
+            final FcmClient fcmClient = pushSendingWorker.prepareFcmClient(credentials);
             pushClient.setFcmClient(fcmClient);
         }
 

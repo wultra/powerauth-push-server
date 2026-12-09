@@ -22,6 +22,7 @@ import com.wultra.security.powerauth.client.model.error.PowerAuthClientException
 import com.wultra.push.errorhandling.exceptions.PushServerException;
 import com.wultra.push.model.entity.PushServerApplication;
 import com.wultra.push.model.enumeration.ApnsEnvironment;
+import com.wultra.push.model.enumeration.FcmRegistrationType;
 import com.wultra.push.model.request.*;
 import com.wultra.push.model.validator.CreateApplicationRequestValidator;
 import com.wultra.push.repository.AppCredentialsRepository;
@@ -227,6 +228,8 @@ public class AdministrationService {
 
     /**
      * Update FCM application credentials.
+     * <p>
+     * When the registration type is not specified, the current application setting is preserved.
      *
      * @param request Update FCM request.
      * @throws PushServerException Thrown when application credentials entity does not exist.
@@ -236,6 +239,9 @@ public class AdministrationService {
         final byte[] privateKeyBytes = Base64.getDecoder().decode(request.getPrivateKeyBase64());
         appCredentialsEntity.setFcmPrivateKey(privateKeyBytes);
         appCredentialsEntity.setFcmProjectId(request.getProjectId());
+        if (request.getRegistrationType() != null) {
+            appCredentialsEntity.setFcmRegistrationType(request.getRegistrationType());
+        }
         appCredentialsEntity.setTimestampLastUpdated(LocalDateTime.now());
         appCredentialsRepository.save(appCredentialsEntity);
         refreshCacheAfterCommit(appCredentialsEntity.getAppId());
@@ -256,7 +262,7 @@ public class AdministrationService {
     }
 
     /**
-     * Remove FCM application credentials.
+     * Remove FCM application credentials and reset the registration type to {@link FcmRegistrationType#REGISTRATION_TOKEN}.
      *
      * @param appId Application identifier.
      * @throws PushServerException Thrown when application credentials entity does not exist.
@@ -265,6 +271,7 @@ public class AdministrationService {
         final AppCredentialsEntity appCredentialsEntity = findAppCredentialsByAppId(appId);
         appCredentialsEntity.setFcmPrivateKey(null);
         appCredentialsEntity.setFcmProjectId(null);
+        appCredentialsEntity.setFcmRegistrationType(FcmRegistrationType.REGISTRATION_TOKEN);
         appCredentialsEntity.setTimestampLastUpdated(LocalDateTime.now());
         appCredentialsRepository.save(appCredentialsEntity);
         refreshCacheAfterCommit(appCredentialsEntity.getAppId());

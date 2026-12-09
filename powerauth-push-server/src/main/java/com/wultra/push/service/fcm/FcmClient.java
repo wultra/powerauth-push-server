@@ -28,9 +28,11 @@ import com.wultra.push.configuration.PushServiceConfiguration;
 import com.wultra.push.errorhandling.exceptions.FcmInitializationFailedException;
 import com.wultra.push.errorhandling.exceptions.FcmMissingTokenException;
 import com.wultra.push.errorhandling.exceptions.PushServerException;
+import com.wultra.push.model.enumeration.FcmRegistrationType;
 import com.wultra.push.service.fcm.model.FcmSuccessResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.ResponseEntity;
@@ -54,9 +56,8 @@ import java.util.function.Consumer;
  *
  * @author Roman Strobl, roman.strobl@wultra.com
  */
+@Slf4j
 public class FcmClient {
-
-    private static final Logger logger = LoggerFactory.getLogger(FcmClient.class);
 
     // FCM project ID
     private final String projectId;
@@ -69,6 +70,12 @@ public class FcmClient {
 
     // Google Credentials instance for obtaining access tokens
     private GoogleCredentials googleCredentials;
+
+    /**
+     * Type of FCM device identifier determining the message target field.
+     */
+    @Getter @Setter
+    private FcmRegistrationType registrationType = FcmRegistrationType.REGISTRATION_TOKEN;
 
     // Push server configuration
     private final PushServiceConfiguration pushServiceConfiguration;
