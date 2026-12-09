@@ -16,6 +16,7 @@
 
 package com.wultra.push.tests;
 
+import com.github.benmanes.caffeine.cache.LoadingCache;
 import com.wultra.core.rest.model.base.response.ObjectResponse;
 import com.wultra.push.api.PowerAuthTestClient;
 import com.wultra.push.client.PushServerClient;
@@ -25,15 +26,19 @@ import com.wultra.push.configuration.PushServerAppCredentialConfiguration;
 import com.wultra.push.model.base.PagedResponse;
 import com.wultra.push.model.entity.*;
 import com.wultra.push.model.enumeration.ApnsEnvironment;
+import com.wultra.push.model.enumeration.FcmRegistrationType;
 import com.wultra.push.model.enumeration.MobilePlatform;
 import com.wultra.push.model.enumeration.Mode;
 import com.wultra.push.model.request.CreateDeviceForActivationsRequest;
 import com.wultra.push.model.request.CreateDeviceRequest;
+import com.wultra.push.model.request.GetApplicationDetailRequest;
+import com.wultra.push.model.request.UpdateFcmRequest;
 import com.wultra.push.model.response.*;
 import com.wultra.push.repository.AppCredentialsRepository;
 import com.wultra.push.repository.PushDeviceRepository;
 import com.wultra.push.repository.model.AppCredentialsEntity;
 import com.wultra.push.repository.model.PushDeviceRegistrationEntity;
+import com.wultra.push.service.AppRelatedPushClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +47,11 @@ import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.jdbc.Sql;
@@ -89,6 +99,9 @@ class PushServerTests {
 
     @Autowired
     private AppCredentialsRepository appCredentialsRepository;
+
+    @Autowired
+    private LoadingCache<String, AppRelatedPushClient> appRelatedPushClientCache;
 
     private PushServerClient pushServerClient;
 
@@ -494,6 +507,104 @@ class PushServerTests {
         assertApnsPresent(actual);
         assertFcmPresent(actual);
         assertHmsRemoved(actual);
+    }
+
+    @Test
+    void fcmRegistrationTypeConfigurationTest() throws Exception {
+        final String appId = "fcm-registration-type-test-app";
+        final AppCredentialsEntity credentials = appCredentialsRepository.findFirstByAppId(appId).orElseGet(AppCredentialsEntity::new);
+        credentials.setAppId(appId);
+        credentials.setFcmProjectId("test-project");
+        credentials.setFcmPrivateKey(new byte[128]);
+        appCredentialsRepository.save(credentials);
+
+        assertEquals(FcmRegistrationType.REGISTRATION_TOKEN, fetchFcmRegistrationType(appId));
+        assertEquals(FcmRegistrationType.REGISTRATION_TOKEN, appRelatedPushClientCache.get(appId).getFcmClient().getRegistrationType());
+
+        assertEquals("OK", pushServerClient.updateFcm(createUpdateFcmRequest(appId, FcmRegistrationType.FID)).getStatus());
+        assertEquals(FcmRegistrationType.FID, fetchFcmRegistrationType(appId));
+        appRelatedPushClientCache.refresh(appId).get();
+        assertEquals(FcmRegistrationType.FID, appRelatedPushClientCache.get(appId).getFcmClient().getRegistrationType());
+
+        assertEquals("OK", pushServerClient.updateFcm(createUpdateFcmRequest(appId, null)).getStatus());
+        assertEquals(FcmRegistrationType.FID, fetchFcmRegistrationType(appId), "Missing registration type must preserve the current setting");
+
+        assertEquals("OK", pushServerClient.updateAndroid(appId, "test-project", new byte[128]).getStatus());
+        assertEquals(FcmRegistrationType.FID, fetchFcmRegistrationType(appId), "Deprecated endpoint must preserve the current setting");
+
+        assertEquals("OK", pushServerClient.removeFcm(appId).getStatus());
+        assertEquals(FcmRegistrationType.FID, appCredentialsRepository.findFirstByAppId(appId).orElseThrow().getFcmRegistrationType(), "Removing credentials must preserve the registration type");
+    }
+
+    @Test
+    void deleteByIdAndPushTokenKeepsUpdatedRegistrationTest() throws Exception {
+        final String appId = powerAuthTestClient.getApplicationId();
+        final CreateDeviceRequest request = CreateDeviceRequest.builder()
+                .appId(appId)
+                .token(MOCK_PUSH_TOKEN)
+                .platform(MobilePlatform.FCM)
+                .activationId(powerAuthTestClient.getActivationId())
+                .build();
+        assertTrue(pushServerClient.createDevice(request));
+        final PushDeviceRegistrationEntity device = pushDeviceRepository.findByAppCredentialsAppIdAndPushToken(appId, MOCK_PUSH_TOKEN).get(0);
+
+        pushDeviceRepository.deleteByIdAndPushToken(device.getId(), "old-token");
+        assertTrue(pushDeviceRepository.findById(device.getId()).isPresent(), "Registration with a different token must be kept");
+
+        pushDeviceRepository.deleteByIdAndPushToken(device.getId(), MOCK_PUSH_TOKEN);
+        assertFalse(pushDeviceRepository.findById(device.getId()).isPresent());
+    }
+
+    @Test
+    void updateFcmUnknownRegistrationTypeTest() {
+        final String appId = powerAuthTestClient.getApplicationId();
+        final String body = """
+                {"requestObject": {"appId": "%s", "projectId": "test-project", "privateKeyBase64": "%s", "registrationType": "UNKNOWN"}}
+                """.formatted(appId, Base64.getEncoder().encodeToString(new byte[128]));
+        final HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        final ResponseEntity<String> response = restTemplate.exchange("http://localhost:" + port + "/admin/app/fcm", HttpMethod.PUT, new HttpEntity<>(body, headers), String.class);
+
+        assertFalse(response.getStatusCode().is2xxSuccessful());
+        assertEquals(FcmRegistrationType.REGISTRATION_TOKEN, appCredentialsRepository.findFirstByAppId(appId).orElseThrow().getFcmRegistrationType());
+    }
+
+    @Test
+    void switchFcmRegistrationTypeKeepsDevicesTest() throws Exception {
+        final String appId = powerAuthTestClient.getApplicationId();
+        final CreateDeviceRequest request = CreateDeviceRequest.builder()
+                .appId(appId)
+                .token(MOCK_PUSH_TOKEN)
+                .platform(MobilePlatform.FCM)
+                .activationId(powerAuthTestClient.getActivationId())
+                .build();
+        assertTrue(pushServerClient.createDevice(request));
+
+        try {
+            assertEquals("OK", pushServerClient.updateFcm(createUpdateFcmRequest(appId, FcmRegistrationType.FID)).getStatus());
+
+            final List<PushDeviceRegistrationEntity> devices = pushDeviceRepository.findByAppCredentialsAppIdAndPushToken(appId, MOCK_PUSH_TOKEN);
+            assertEquals(1, devices.size());
+            pushDeviceRepository.deleteAll(devices);
+        } finally {
+            pushServerClient.updateFcm(createUpdateFcmRequest(appId, FcmRegistrationType.REGISTRATION_TOKEN));
+        }
+    }
+
+    private FcmRegistrationType fetchFcmRegistrationType(final String appId) throws PushServerClientException {
+        final GetApplicationDetailRequest request = new GetApplicationDetailRequest(appId);
+        request.setIncludeFcm(true);
+        return pushServerClient.getApplicationDetail(request).getResponseObject().getFcmRegistrationType();
+    }
+
+    private static UpdateFcmRequest createUpdateFcmRequest(final String appId, final FcmRegistrationType registrationType) {
+        return UpdateFcmRequest.builder()
+                .appId(appId)
+                .projectId("test-project")
+                .privateKeyBase64(Base64.getEncoder().encodeToString(new byte[128]))
+                .registrationType(registrationType)
+                .build();
     }
 
     private void saveAllPushCredentials(final String appId) {

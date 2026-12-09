@@ -16,9 +16,11 @@
 
 package com.wultra.push.repository.model;
 
+import com.wultra.push.model.enumeration.FcmRegistrationType;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -157,6 +159,14 @@ public class AppCredentialsEntity implements Serializable {
      */
     @Column(name = "fcm_project_id")
     private String fcmProjectId;
+
+    /**
+     * Type of FCM device identifier used by all devices of the application.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "fcm_registration_type", nullable = false)
+    @ColumnDefault("'REGISTRATION_TOKEN'")
+    private FcmRegistrationType fcmRegistrationType = FcmRegistrationType.REGISTRATION_TOKEN;
 
     /**
      * Project ID defined in Huawei AppGallery Connect.

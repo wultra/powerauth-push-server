@@ -181,7 +181,7 @@ public class ApnsEnvironmentTest {
 
     private void prepareMocks() throws PushServerException {
         doCallRealMethod().when(pushSendingWorker).prepareApnsClient(any(), any());
-        doCallRealMethod().when(pushSendingWorker).prepareFcmClient(any(), any());
+        doCallRealMethod().when(pushSendingWorker).prepareFcmClient(any());
         doAnswer((Answer<Void>) invocation -> {
             PushSendingCallback callback = invocation.getArgument(6);
             callback.didFinishSendingMessage(PushSendingCallback.Result.OK);

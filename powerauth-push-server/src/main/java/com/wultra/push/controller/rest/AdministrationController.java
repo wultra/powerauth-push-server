@@ -118,6 +118,7 @@ public class AdministrationController {
         }
         if (requestObject.isIncludeFcm()) {
             response.setFcmProjectId(appCredentialsEntity.getFcmProjectId());
+            response.setFcmRegistrationType(appCredentialsEntity.getFcmRegistrationType());
         }
         if (requestObject.isIncludeHms()) {
             response.setHmsProjectId(appCredentialsEntity.getHmsProjectId());

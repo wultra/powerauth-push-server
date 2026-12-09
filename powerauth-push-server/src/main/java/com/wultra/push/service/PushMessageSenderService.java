@@ -136,6 +136,8 @@ public class PushMessageSenderService {
     }
 
     private PushSendingCallback createPushSendingCallback(final Mode mode, final PushDeviceRegistrationEntity device, final PushMessageSendResult.PlatformResult platformResult, final PushMessageEntity pushMessageObject, final Phaser phaser) {
+        final Long deviceId = device.getId();
+        final String pushToken = device.getPushToken();
         return sendingResult -> {
             try {
                 switch (sendingResult) {
@@ -154,7 +156,8 @@ public class PushMessageSenderService {
                     case FAILED_DELETE -> {
                         platformResult.setFailed(platformResult.getFailed() + 1);
                         updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.FAILED);
-                        pushDeviceRepository.delete(device);
+                        // The registration may have been updated with a new token while the message was being sent
+                        pushDeviceRepository.deleteByIdAndPushToken(deviceId, pushToken);
                     }
                 }
                 platformResult.setTotal(platformResult.getTotal() + 1);

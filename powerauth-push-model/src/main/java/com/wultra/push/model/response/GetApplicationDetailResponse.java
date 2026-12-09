@@ -17,6 +17,7 @@ package com.wultra.push.model.response;
 
 import com.wultra.push.model.entity.PushServerApplication;
 import com.wultra.push.model.enumeration.ApnsEnvironment;
+import com.wultra.push.model.enumeration.FcmRegistrationType;
 import lombok.Data;
 
 /**
@@ -56,6 +57,11 @@ public class GetApplicationDetailResponse {
      * FCM project ID record.
      */
     private String fcmProjectId;
+
+    /**
+     * Type of FCM device identifier.
+     */
+    private FcmRegistrationType fcmRegistrationType;
 
     /**
      * HMS project ID record.

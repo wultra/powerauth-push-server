@@ -32,6 +32,7 @@ import com.wultra.push.errorhandling.exceptions.PushServerException;
 import com.wultra.push.model.entity.PushMessageAttributes;
 import com.wultra.push.model.entity.PushMessageBody;
 import com.wultra.push.model.enumeration.ApnsEnvironment;
+import com.wultra.push.model.enumeration.FcmRegistrationType;
 import com.wultra.push.model.enumeration.Priority;
 import com.wultra.push.repository.model.AppCredentialsEntity;
 import com.wultra.push.service.apns.ApnsRejectionReason;
@@ -89,14 +90,14 @@ public class PushSendingWorker {
     // Android related methods
 
     /**
-     * Prepares an FCM service client with a provided server key.
+     * Prepares an FCM service client with the provided application credentials.
      *
-     * @param projectId FCM project ID.
-     * @param privateKey FCM private key.
+     * @param credentials Credentials.
      * @return A new instance of FCM client.
      */
-    FcmClient prepareFcmClient(String projectId, byte[] privateKey) throws PushServerException {
-        final FcmClient fcmClient = new FcmClient(projectId, privateKey, pushServiceConfiguration, fcmConverter);
+    FcmClient prepareFcmClient(final AppCredentialsEntity credentials) throws PushServerException {
+        final String projectId = credentials.getFcmProjectId();
+        final FcmClient fcmClient = new FcmClient(projectId, credentials.getFcmPrivateKey(), credentials.getFcmRegistrationType(), pushServiceConfiguration, fcmConverter);
         if (pushServiceConfiguration.isFcmProxyEnabled()) {
             String proxyHost = pushServiceConfiguration.getFcmProxyHost();
             int proxyPort = pushServiceConfiguration.getFcmProxyPort();
@@ -147,7 +148,9 @@ public class PushSendingWorker {
     void sendMessageToFcm(final FcmClient fcmClient, final PushMessageBody pushMessageBody, final PushMessageAttributes attributes, final Priority priority, final String pushToken, final PushSendingCallback callback) {
         logger.info("action: sendMessageToFcm, state: initiated");
 
-        final Message message = buildFcmMessage(pushMessageBody, attributes, priority, pushToken);
+        final Message.Builder messageBuilder = buildFcmMessage(pushMessageBody, attributes, priority);
+        setFcmTarget(messageBuilder, fcmClient.getRegistrationType(), pushToken);
+        final Message message = messageBuilder.build();
 
         // Extraction of FCM success response
         final Consumer<ResponseEntity<FcmSuccessResponse>> onSuccess = Context.current().wrapConsumer(responseEntity -> {
@@ -240,14 +243,30 @@ public class PushSendingWorker {
     }
 
     /**
-     * Build FCM Message object from Push message body.
+     * Set the FCM message target field according to the application registration type.
+     * Exactly one target field is set, there is no fallback to the other one.
+     *
+     * @param messageBuilder FCM message builder.
+     * @param registrationType Type of FCM device identifier.
+     * @param pushToken Push token, either a registration token or a Firebase Installation ID.
+     */
+    // setToken is deprecated by firebase-admin in favor of setFid, but it is still required for applications using registration tokens
+    @SuppressWarnings("deprecation")
+    private static void setFcmTarget(final Message.Builder messageBuilder, final FcmRegistrationType registrationType, final String pushToken) {
+        switch (registrationType) {
+            case REGISTRATION_TOKEN -> messageBuilder.setToken(pushToken);
+            case FID -> messageBuilder.setFid(pushToken);
+        }
+    }
+
+    /**
+     * Build FCM Message builder from Push message body. The message target is not set.
      * @param pushMessageBody Push message body.
      * @param attributes Push message attributes.
      * @param priority Push message priority.
-     * @param pushToken Push token.
-     * @return Android Message object.
+     * @return Android Message builder.
      */
-    private Message buildFcmMessage(final PushMessageBody pushMessageBody, final PushMessageAttributes attributes, final Priority priority, final String pushToken) {
+    private Message.Builder buildFcmMessage(final PushMessageBody pushMessageBody, final PushMessageAttributes attributes, final Priority priority) {
         // convert data from Map<String, Object> to Map<String, String>
         final Map<String, Object> extras = pushMessageBody.getExtras();
         final Map<String, String> data = new LinkedHashMap<>();
@@ -299,11 +318,9 @@ public class PushSendingWorker {
         final ApnsConfig apnsConfig = ApnsPayloadGenerator.payloadForFcm(pushMessageBody, isMessageSilent(attributes), deliveryPriorityApns);
 
         return Message.builder()
-                .setToken(pushToken)
                 .putAllData(data)
                 .setAndroidConfig(androidConfigBuilder.build())
-                .setApnsConfig(apnsConfig)
-                .build();
+                .setApnsConfig(apnsConfig);
     }
 
     /**

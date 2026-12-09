@@ -15,23 +15,33 @@
  */
 package com.wultra.push.service;
 
+import com.google.firebase.messaging.Message;
 import com.google.firebase.messaging.MessagingErrorCode;
 import com.wultra.core.rest.client.base.RestClientException;
 import com.wultra.push.configuration.PushServiceConfiguration;
 import com.wultra.push.errorhandling.exceptions.FcmMissingTokenException;
 import com.wultra.push.model.entity.PushMessageAttributes;
 import com.wultra.push.model.entity.PushMessageBody;
+import com.wultra.push.model.enumeration.FcmRegistrationType;
 import com.wultra.push.model.enumeration.Priority;
 import com.wultra.push.service.fcm.FcmClient;
 import com.wultra.push.service.fcm.FcmModelConverter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.function.Consumer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
+import java.nio.charset.StandardCharsets;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.*;
 
 /**
@@ -61,6 +71,7 @@ class PushSendingWorkerTest {
     void testSendMessageToFcmError() throws FcmMissingTokenException {
         final RestClientException simulatedException = new RestClientException("Simulated INVALID_ARGUMENT error");
         when(pushServiceConfiguration.isFcmDataNotificationOnly()).thenReturn(false);
+        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.REGISTRATION_TOKEN);
         when(fcmModelConverter.convertExceptionToErrorCode(simulatedException)).thenReturn(MessagingErrorCode.INVALID_ARGUMENT);
         doAnswer(invocation -> {
             final Consumer<Throwable> onError = invocation.getArgument(3);
@@ -72,5 +83,57 @@ class PushSendingWorkerTest {
         verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE);
     }
 
-}
+    @Test
+    void testSendMessageToFcmFidError() throws FcmMissingTokenException {
+        final RestClientException simulatedException = new RestClientException("Simulated UNREGISTERED error");
+        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.FID);
+        when(fcmModelConverter.convertExceptionToErrorCode(simulatedException)).thenReturn(MessagingErrorCode.UNREGISTERED);
+        doAnswer(invocation -> {
+            final Consumer<Throwable> onError = invocation.getArgument(3);
+            onError.accept(simulatedException);
+            return null;
+        }).when(fcmClient).exchange(any(), anyBoolean(), any(), any());
 
+        tested.sendMessageToFcm(fcmClient, new PushMessageBody(), new PushMessageAttributes(), Priority.HIGH, "dummyFid", callback);
+
+        verify(fcmClient, times(1)).exchange(any(), anyBoolean(), any(), any());
+        verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE);
+    }
+
+    @Test
+    void testSendMessageToFcmRegistrationTokenTarget() throws Exception {
+        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.REGISTRATION_TOKEN);
+
+        final JsonNode message = sendAndCaptureMessage("dummyToken");
+
+        assertEquals("dummyToken", message.path("token").asString());
+        assertFalse(message.has("fid"));
+    }
+
+    @Test
+    void testSendMessageToFcmFidTarget() throws Exception {
+        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.FID);
+
+        final JsonNode message = sendAndCaptureMessage("dummyFid");
+
+        assertEquals("dummyFid", message.path("fid").asString());
+        assertFalse(message.has("token"));
+    }
+
+    private JsonNode sendAndCaptureMessage(final String pushToken) throws Exception {
+        final PushMessageBody body = new PushMessageBody();
+        body.setTitle("title");
+        tested.sendMessageToFcm(fcmClient, body, new PushMessageAttributes(), Priority.HIGH, pushToken, callback);
+
+        final ArgumentCaptor<Message> messageCaptor = ArgumentCaptor.forClass(Message.class);
+        verify(fcmClient).exchange(messageCaptor.capture(), eq(false), any(), any());
+
+        final String json = new FcmModelConverter().convertMessageToFlux(messageCaptor.getValue(), false)
+                .map(dataBuffer -> dataBuffer.toString(StandardCharsets.UTF_8))
+                .collect(Collectors.joining())
+                .block();
+        final JsonNode message = new ObjectMapper().readTree(json).path("message");
+        assertEquals("title", message.path("android").path("notification").path("title").asString());
+        return message;
+    }
+}

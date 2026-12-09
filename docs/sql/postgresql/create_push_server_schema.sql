@@ -115,3 +115,7 @@ COMMENT ON COLUMN push_app_credentials.hms_client_id IS 'Huawei OAuth 2.0 Client
 COMMENT ON COLUMN push_app_credentials.hms_client_secret IS 'Huawei OAuth 2.0 Client Secret.';
 
 -- Changeset powerauth-push-server/1.7.x/20240222-add-tag-1.7.0.xml::1::Lubos Racansky
+
+-- Changeset powerauth-push-server/2.3.x/20261208-fcm-registration-type.xml::1::Lubos Racansky
+-- Add column fcm_registration_type to push_app_credentials table
+ALTER TABLE push_app_credentials ADD fcm_registration_type VARCHAR(32) DEFAULT 'REGISTRATION_TOKEN' NOT NULL;
