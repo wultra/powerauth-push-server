@@ -73,6 +73,7 @@ class PushSendingWorkerTest {
         when(pushServiceConfiguration.isFcmDataNotificationOnly()).thenReturn(false);
         when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.REGISTRATION_TOKEN);
         when(fcmModelConverter.convertExceptionToErrorCode(simulatedException)).thenReturn(MessagingErrorCode.INVALID_ARGUMENT);
+        when(fcmModelConverter.convertExceptionToErrorName(simulatedException)).thenReturn("INVALID_ARGUMENT");
         doAnswer(invocation -> {
             final Consumer<Throwable> onError = invocation.getArgument(3);
             onError.accept(simulatedException);
@@ -80,7 +81,7 @@ class PushSendingWorkerTest {
         }).when(fcmClient).exchange(any(), anyBoolean(), any(), any());
 
         tested.sendMessageToFcm(fcmClient, new PushMessageBody(), new PushMessageAttributes(), Priority.HIGH, "dummyToken", callback);
-        verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE);
+        verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, "INVALID_ARGUMENT");
     }
 
     @Test
@@ -88,6 +89,7 @@ class PushSendingWorkerTest {
         final RestClientException simulatedException = new RestClientException("Simulated UNREGISTERED error");
         when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.FID);
         when(fcmModelConverter.convertExceptionToErrorCode(simulatedException)).thenReturn(MessagingErrorCode.UNREGISTERED);
+        when(fcmModelConverter.convertExceptionToErrorName(simulatedException)).thenReturn("UNREGISTERED");
         doAnswer(invocation -> {
             final Consumer<Throwable> onError = invocation.getArgument(3);
             onError.accept(simulatedException);
@@ -97,7 +99,7 @@ class PushSendingWorkerTest {
         tested.sendMessageToFcm(fcmClient, new PushMessageBody(), new PushMessageAttributes(), Priority.HIGH, "dummyFid", callback);
 
         verify(fcmClient, times(1)).exchange(any(), anyBoolean(), any(), any());
-        verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE);
+        verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, "UNREGISTERED");
     }
 
     @Test

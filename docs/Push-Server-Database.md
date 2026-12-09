@@ -117,6 +117,7 @@ Stores individual messages that were sent by the push server and their sent stat
 | `activation_id`          | VARCHAR(37) | index                             | PowerAuth activation ID.                                                                                                  |
 | `is_silent`              | BOOLEAN     | -                                 | Flag indicating if the message was "silent" (0 = NO, 1 = YES).                                                            |
 | `is_personal`            | BOOLEAN     | -                                 | Flag indicating if the message was "personal" - sent only on active devices (0 = NO, 1 = YES).                            |
+| `external_message_id`    | VARCHAR(256)| index                             | Optional external message ID provided by the caller in the send request.                                                  |
 | `message_body`           | TEXT        | -                                 | Payload of the message in a unified server format. This format is later translated in a platform specific payload.        |
 | `timestamp_created`      | TIMESTAMP   | -                                 | Date and time when the record was created.                                                                                |
 | `status`                 | INTEGER     | -                                 | Value indicating message send status. (-1 = FAILED, 0 = PENDING, 1 = SENT).                                               |
@@ -129,9 +130,10 @@ Stores individual messages that were sent by the push server and their sent stat
 
 #### Indexes
 
-| Name                  | Unique | Columns  | Description                                             |
-|-----------------------|--------|----------|---------------------------------------------------------|
-| `push_message_status` | N      | `status` | Index for easier data split by the push sending status. |
+| Name                                   | Unique | Columns               | Description                                             |
+|----------------------------------------|--------|-----------------------|---------------------------------------------------------|
+| `push_message_status`                  | N      | `status`              | Index for easier data split by the push sending status. |
+| `push_message_external_message_id_idx` | N      | `external_message_id` | Index for finding messages by the external message ID.  |
 <!-- end -->
 
 <!-- begin database table push_campaign -->

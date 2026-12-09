@@ -119,6 +119,12 @@ public class PushMessageEntity implements Serializable {
     private Boolean personal;
 
     /**
+     * External message ID provided by the caller.
+     */
+    @Column(name = "external_message_id", updatable = false, length = 256)
+    private String externalMessageId;
+
+    /**
      * Message body.
      */
     @Column(name = "message_body", nullable = false, updatable = false)

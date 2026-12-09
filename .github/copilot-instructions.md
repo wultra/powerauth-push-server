@@ -66,3 +66,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   application list is empty" not "fix #811: add missing import").
 - Skip the Changelog update only for changes with no user-visible impact (e.g. pure
   CI/tooling or internal test-only changes).
+
+---
+
+## Migration guides
+
+Besides the changelog, update the migration guide for the **next unreleased** version whenever a
+change requires or benefits from operator awareness on upgrade. The version `X.Y.Z` matches the
+`<version>` in the root `pom.xml` without `-SNAPSHOT`; the guide is `docs/PowerAuth-Push-Server-X.Y.Z.md`
+and the index is `docs/Migration-Instructions.md`.
+
+Update it for:
+- new, changed, removed, or renamed configuration properties and environment variables
+  (even optional ones with a safe default)
+- Liquibase / manual SQL database changes
+- changed API behavior, error codes, callback payloads, or formats
+- any other breaking or behavior change relevant to upgrading
+
+Rules:
+- If the file for the target version doesn't exist yet, create it (title `# Migration from A.B.x to X.Y.Z`,
+  sections such as `## Database Changes`, then one section per change; see existing guides) and add it
+  at the top of the version list in `docs/Migration-Instructions.md`.
+- Mark breaking changes with a `<!-- begin box warning -->` ... `<!-- end -->` block.
+- Document a new property in `docs/Configuration-Properties.md` too, including its environment variable.
+- Skip for internal-only changes and bug fixes that need no operator action.

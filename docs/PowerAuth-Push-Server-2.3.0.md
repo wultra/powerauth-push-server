@@ -21,6 +21,11 @@ Existing applications are set to `REGISTRATION_TOKEN`, so the behavior does not 
 Switching an application to `FID` requires a coordinated cutover with the mobile application, see [FCM Registration Type](./Push-Server-Administration.md#fcm-registration-type).
 
 
+### Push Message External ID
+
+The column `external_message_id` and the index `push_message_external_message_id_idx` are added to the table `push_message`. The column stores the optional `externalMessageId` of the sent message, existing records keep `NULL`.
+
+
 ## API Changes
 
 The request of `POST` / `PUT` `/admin/app/fcm` contains a new optional property `registrationType` with values `REGISTRATION_TOKEN` or `FID`.
@@ -30,3 +35,21 @@ The response of `POST /admin/app/detail` contains a new property `fcmRegistratio
 
 The Java model class `UpdateFcmRequest` has a new property `registrationType`, so its all-arguments constructor has changed.
 Use the builder or setters instead of the three-argument constructor.
+
+
+## Push Message Send Response
+
+The response of `POST /push/message/send` and `POST /push/message/batch/send` (`SYNCHRONOUS` mode) now contains the `messages` list with the result of each individual message. The existing `apns`, `fcm` and `hms` counters are unchanged.
+
+The request message accepts a new optional `externalMessageId`, which is returned in the corresponding item of `messages` so that the caller can identify the message. The value is also stored in the database together with the sent message.
+
+```json
+"messages": [
+  { "externalMessageId": "msg-001", "status": "sent" },
+  { "externalMessageId": "msg-002", "status": "failed", "error": { "source": "apns", "code": "BadDeviceToken" } }
+]
+```
+
+Clients that do not know the new field can ignore it. Clients using strict deserialization of the response, or `powerauth-push-model` older than `2.3.0`, may need to be updated.
+
+See [Send Message](./Push-Server-API.md#send-message) for details.

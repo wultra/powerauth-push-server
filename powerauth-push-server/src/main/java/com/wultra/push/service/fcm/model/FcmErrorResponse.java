@@ -67,6 +67,15 @@ public class FcmErrorResponse {
      * @return Error code.
      */
     public MessagingErrorCode getMessagingErrorCode() {
+        return MESSAGING_ERROR_CODES.get(getErrorCode());
+    }
+
+    /**
+     * Get the original error code from the FCM specific error details.
+     *
+     * @return Error code as reported by FCM, or null when the response has no FCM specific details.
+     */
+    public String getErrorCode() {
         if (error == null) {
             return null;
         }
@@ -75,8 +84,7 @@ public class FcmErrorResponse {
             for (Object detail : (List<?>) details) {
                 if (detail instanceof final Map<?, ?> detailMap) {
                     if (FCM_ERROR_TYPE.equals(detailMap.get("@type"))) {
-                        String errorCode = (String) detailMap.get("errorCode");
-                        return MESSAGING_ERROR_CODES.get(errorCode);
+                        return (String) detailMap.get("errorCode");
                     }
                 }
             }

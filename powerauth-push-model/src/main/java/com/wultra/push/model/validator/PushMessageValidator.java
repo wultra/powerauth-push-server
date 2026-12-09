@@ -25,6 +25,11 @@ import com.wultra.push.model.entity.PushMessage;
 public class PushMessageValidator {
 
     /**
+     * Maximum length of the external message ID.
+     */
+    public static final int EXTERNAL_MESSAGE_ID_MAX_LENGTH = 256;
+
+    /**
      * Validate {@link PushMessage} instance.
      *
      * @param pushMessage Push message instance to be validated.
@@ -39,6 +44,10 @@ public class PushMessageValidator {
         }
         if (pushMessage.getUserId() == null) {
             return "Push message must contain a user ID.";
+        }
+        final String externalMessageId = pushMessage.getExternalMessageId();
+        if (externalMessageId != null && externalMessageId.length() > EXTERNAL_MESSAGE_ID_MAX_LENGTH) {
+            return "External message ID must not be longer than " + EXTERNAL_MESSAGE_ID_MAX_LENGTH + " characters.";
         }
         return null;
     }

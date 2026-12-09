@@ -79,6 +79,12 @@ public class PushSendingWorker {
     // Expected response String from FCM
     private static final String FCM_RESPONSE_VALID_REGEXP       = "projects/.+/messages/.+";
 
+    // Error codes reported in the send result when the push provider does not return its own code
+    private static final String ERROR_INVALID_RESPONSE          = "INVALID_RESPONSE";
+    private static final String ERROR_REQUEST_FAILED            = "REQUEST_FAILED";
+    static final String ERROR_MISSING_TOKEN             = "MISSING_TOKEN";
+    private static final String ERROR_UNKNOWN                   = "UNKNOWN";
+
 
     // Maximum Android TTL value in seconds, see: https://firebase.google.com/docs/cloud-messaging/concept-options#ttl
     private static final int ANDROID_TTL_SECONDS_MAX            = 2_419_200;
@@ -161,12 +167,12 @@ public class PushSendingWorker {
                     callback.didFinishSendingMessage(PushSendingCallback.Result.OK);
                 } else {
                     logger.warn("action: sendMessageToFcm, state: failed, response: {}", response.getName());
-                    callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED);
+                    callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_INVALID_RESPONSE);
                 }
             } else {
                 // This state should not happen, only in case when response from server is invalid
                 logger.warn("action: sendMessageToFcm, state: failed, error: {}, response: {} ", "empty or invalid response", response);
-                callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED);
+                callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_INVALID_RESPONSE);
             }
         });
 
@@ -174,26 +180,27 @@ public class PushSendingWorker {
         final Consumer<Throwable> onError = Context.current().wrapConsumer(t -> {
             if (t instanceof final RestClientException restClientException) {
                 final MessagingErrorCode errorCode = fcmConverter.convertExceptionToErrorCode(restClientException);
-                logger.warn("action: sendMessageToFcm, state: failed, response: {}, error: {}, message: {}", restClientException.getResponse(), errorCode, t.getMessage());
+                final String errorName = fcmConverter.convertExceptionToErrorName(restClientException);
+                logger.warn("action: sendMessageToFcm, state: failed, response: {}, error: {}, message: {}", restClientException.getResponse(), errorName, t.getMessage());
                 switch (errorCode) {
                     case UNREGISTERED, INVALID_ARGUMENT -> {
-                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE);
+                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, errorName);
                         return;
                     }
                     case UNAVAILABLE, INTERNAL, QUOTA_EXCEEDED -> {
                         // TODO - implement throttling of messages, see:
                         // https://firebase.google.com/docs/cloud-messaging/admin/errors
-                        callback.didFinishSendingMessage(PushSendingCallback.Result.PENDING);
+                        callback.didFinishSendingMessage(PushSendingCallback.Result.PENDING, errorName);
                         return;
                     }
                     default -> {
-                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED);
+                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, errorName);
                         return;
                     }
                 }
             }
             logger.debug("Exception details:", t);
-            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED);
+            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_REQUEST_FAILED);
         });
 
         // Perform request to FCM asynchronously, either of the consumers is called in case of success or error
@@ -202,7 +209,7 @@ public class PushSendingWorker {
         } catch (FcmMissingTokenException ex) {
             logger.warn("action: sendMessageToFcm, state: failed, error: {}", ex.getMessage());
             logger.debug("Exception detail:", ex);
-            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED);
+            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_MISSING_TOKEN);
         }
     }
 
@@ -229,13 +236,13 @@ public class PushSendingWorker {
                 callback.didFinishSendingMessage(PushSendingCallback.Result.OK);
             } else {
                 logger.warn("action: sendMessageToHms, state: failed, requestId: {}, code: {}, message: {}", requestId, response.code(), response.msg());
-                callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED);
+                callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, response.code());
             }
         });
 
         final Consumer<Throwable> throwableConsumer = Context.current().wrapConsumer(throwable -> {
             logger.warn("action: sendMessageToHms, state: failed, error: {}", throwable.getMessage(),throwable);
-            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED);
+            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_REQUEST_FAILED);
         });
 
         hmsClient.sendMessage(message, false)
@@ -517,29 +524,30 @@ public class PushSendingWorker {
                     }
                     logger.warn("action: sendMessageToApns, state: failed, apnsId: {}, reason: {}, topic: {}", apnsId, rejectionReason != null ? rejectionReason : "UnknownReason", apnsTopic);
 
+                    final String apnsErrorCode = rejectionReason != null ? rejectionReason : ERROR_UNKNOWN;
                     // Determine if the push token should be deleted.
                     if (ApnsRejectionReason.BAD_DEVICE_TOKEN.isEqualToText(rejectionReason)) {
                         logger.debug("Deleting push token: {}.", pushToken);
-                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE);
+                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, apnsErrorCode);
                     } else if (ApnsRejectionReason.DEVICE_TOKEN_NOT_FOR_TOPIC.isEqualToText(rejectionReason)) {
                         logger.debug("Deleting push token: {}", pushToken);
-                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE);
+                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, apnsErrorCode);
                     } else if (ApnsRejectionReason.TOPIC_DISALLOWED.isEqualToText(rejectionReason)) {
                         logger.debug("Deleting push token: {}.", pushToken);
-                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE);
+                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, apnsErrorCode);
                     } else if (ApnsRejectionReason.EXPIRED_PROVIDER_TOKEN.isEqualToText(rejectionReason)) {
                         logger.debug("Deleting push token: {}.", pushToken);
-                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE);
+                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, apnsErrorCode);
                     } else if (ApnsRejectionReason.INVALID_PROVIDER_TOKEN.isEqualToText(rejectionReason)) {
                         logger.debug("Deleting push token: {}.", pushToken);
-                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE);
+                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, apnsErrorCode);
                     } else if (response.getTokenInvalidationTimestamp().isPresent()) {
                         logger.info("Push token is invalid as of: {}.", response.getTokenInvalidationTimestamp().get());
                         logger.debug("Deleting push token: {}.", pushToken);
-                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE);
+                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, apnsErrorCode);
                     } else {
                         logger.debug("Sending the push message failed with push token: {}.", pushToken);
-                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED);
+                        callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, apnsErrorCode);
                     }
                 }
             } else {
@@ -547,7 +555,7 @@ public class PushSendingWorker {
                 // notification payload. This means that we should be able to attempt resending the message.
                 logger.error("action: sendMessageToApns, state: failed, error: {}", cause.getMessage(),cause);
                 logger.debug("Exception detail:", cause);
-                callback.didFinishSendingMessage(PushSendingCallback.Result.PENDING);
+                callback.didFinishSendingMessage(PushSendingCallback.Result.PENDING, ERROR_REQUEST_FAILED);
             }
         }));
     }
