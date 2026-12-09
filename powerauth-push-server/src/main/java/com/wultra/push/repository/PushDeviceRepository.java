@@ -92,7 +92,7 @@ public interface PushDeviceRepository extends CrudRepository<PushDeviceRegistrat
      * @param pushToken Push token the message was sent to.
      */
     @Modifying
-    @Query("DELETE FROM PushDeviceRegistrationEntity d WHERE d.id = ?1 AND d.pushToken = ?2")
+    @Query("DELETE FROM PushDeviceRegistrationEntity d WHERE d.id = :id AND d.pushToken = :pushToken")
     void deleteByIdAndPushToken(Long id, String pushToken);
 
 }
