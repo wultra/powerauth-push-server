@@ -202,6 +202,8 @@ public class PushMessageSenderService {
             final MessageErrorSource errorSource) {
 
         final PushMessageEntity pushMessageObject = context.pushMessageObject();
+        final Long deviceId = context.device().getId();
+        final String pushToken = context.device().getPushToken();
         return (sendingResult, errorCode) -> {
             try {
                 // Missing OAuth token is a local failure, FCM was never contacted
@@ -223,7 +225,8 @@ public class PushMessageSenderService {
                     case FAILED_DELETE -> {
                         platformCounters.failed().incrementAndGet();
                         updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.FAILED);
-                        pushDeviceRepository.delete(context.device());
+                        // The registration may have been updated with a new token while the message was being sent
+                        pushDeviceRepository.deleteByIdAndPushToken(deviceId, pushToken);
                     }
                 }
                 platformCounters.total().incrementAndGet();

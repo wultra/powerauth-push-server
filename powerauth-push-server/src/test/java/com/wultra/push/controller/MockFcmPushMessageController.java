@@ -18,7 +18,9 @@ package com.wultra.push.controller;
 import com.wultra.push.service.fcm.model.FcmSuccessResponse;
 import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 
 import java.security.SecureRandom;
 
@@ -31,8 +33,13 @@ import java.security.SecureRandom;
 @Profile("test")
 public class MockFcmPushMessageController {
 
+    /**
+     * Accepts an FCM send request and returns a simulated success.
+     * @param request FCM request JSON, available for test assertions.
+     * @return Simulated FCM message resource name.
+     */
     @PostMapping("/mockfcm/message:send")
-    public FcmSuccessResponse testSendMessage() {
+    public FcmSuccessResponse testSendMessage(@RequestBody final JsonNode request) {
         FcmSuccessResponse response = new FcmSuccessResponse();
         response.setName("projects/test-project/messages/" + new SecureRandom().nextInt(1000000));
         return response;
