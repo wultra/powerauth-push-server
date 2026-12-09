@@ -97,8 +97,7 @@ public class PushSendingWorker {
      */
     FcmClient prepareFcmClient(final AppCredentialsEntity credentials) throws PushServerException {
         final String projectId = credentials.getFcmProjectId();
-        final FcmClient fcmClient = new FcmClient(projectId, credentials.getFcmPrivateKey(), pushServiceConfiguration, fcmConverter);
-        fcmClient.setRegistrationType(credentials.getFcmRegistrationType());
+        final FcmClient fcmClient = new FcmClient(projectId, credentials.getFcmPrivateKey(), credentials.getFcmRegistrationType(), pushServiceConfiguration, fcmConverter);
         if (pushServiceConfiguration.isFcmProxyEnabled()) {
             String proxyHost = pushServiceConfiguration.getFcmProxyHost();
             int proxyPort = pushServiceConfiguration.getFcmProxyPort();

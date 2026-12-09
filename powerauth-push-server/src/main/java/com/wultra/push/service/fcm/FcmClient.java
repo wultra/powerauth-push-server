@@ -31,7 +31,6 @@ import com.wultra.push.errorhandling.exceptions.PushServerException;
 import com.wultra.push.model.enumeration.FcmRegistrationType;
 import com.wultra.push.service.fcm.model.FcmSuccessResponse;
 import lombok.Getter;
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -74,8 +73,8 @@ public class FcmClient {
     /**
      * Type of FCM device identifier determining the message target field.
      */
-    @Getter @Setter
-    private FcmRegistrationType registrationType = FcmRegistrationType.REGISTRATION_TOKEN;
+    @Getter
+    private final FcmRegistrationType registrationType;
 
     // Push server configuration
     private final PushServiceConfiguration pushServiceConfiguration;
@@ -96,12 +95,20 @@ public class FcmClient {
      * Constructor with FCM specific attributes.
      * @param projectId FCM Project ID.
      * @param privateKey FCM Private Key.
+     * @param registrationType Type of FCM device identifier.
      * @param pushServiceConfiguration Push service configuration.
      * @param fcmConverter FCM model converter helper.
      */
-    public FcmClient(String projectId, byte[] privateKey, PushServiceConfiguration pushServiceConfiguration, FcmModelConverter fcmConverter) {
+    public FcmClient(
+            final String projectId,
+            final byte[] privateKey,
+            final FcmRegistrationType registrationType,
+            final PushServiceConfiguration pushServiceConfiguration,
+            final FcmModelConverter fcmConverter) {
+
         this.projectId = projectId;
         this.privateKey = privateKey;
+        this.registrationType = registrationType;
         this.pushServiceConfiguration = pushServiceConfiguration;
         this.fcmConverter = fcmConverter;
     }
