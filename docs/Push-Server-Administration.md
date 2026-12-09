@@ -99,7 +99,7 @@ Set the `appId` value for the Push Server application ID you want to update.
 ### Update FCM Configuration
 
 ```sh
-curl --request POST \
+curl --request PUT \
   --url http://localhost:8080/powerauth-push-server/admin/app/fcm \
   --json '{
   "requestObject": {
@@ -143,7 +143,7 @@ Switching an application is a coordinated cutover. Registrations of the old type
 3. Pause sending push messages and campaigns for the application and wait until the messages being sent, including asynchronous ones, are finished.
 4. Switch the configuration:
     ```sh
-    curl --request POST \
+    curl --request PUT \
       --url http://localhost:8080/powerauth-push-server/admin/app/fcm \
       --json '{
       "requestObject": {
