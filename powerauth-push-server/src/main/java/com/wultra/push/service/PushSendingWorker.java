@@ -515,7 +515,7 @@ public class PushSendingWorker {
                 final UUID apnsId = response.getApnsId();
                 if (response.isAccepted()) {
                     logger.info("action: sendMessageToApns, state: succeeded, apnsId: {}", apnsId);
-                    callback.didFinishSendingMessage(PushSendingCallback.Result.OK, null, apnsId != null ? apnsId.toString() : null);
+                    callback.didFinishSendingMessage(PushSendingCallback.Result.OK, null, Objects.toString(apnsId, null));
                 } else {
                     final Optional<String> rejectionReasonOptional = response.getRejectionReason();
                     String rejectionReason = null;
