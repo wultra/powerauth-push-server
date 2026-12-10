@@ -475,9 +475,9 @@ Send a single push message to given user via provided application, optionally to
             - `error` - Same structure as the message `error`, present only for `failed` status.
         - When the message `status` is `failed`, the message `error` summarizes the failure. If the message was attempted on any device, it is the `error` of the first device in `devices`, the errors of all devices are available in `devices`. If the user has no device, it is `NO_DEVICE` and `devices` is empty.
         - The `apns`, `fcm` and `hms` counters count attempts per device and do not match `messages` one to one. Use `messages` and `devices` for the exact outcome.
-            - Failures that happen before the provider is contacted are not counted: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`.
-            - Other failures are counted as `failed`, including `APNS_ENVIRONMENT_MISMATCH`, the local FCM `MISSING_TOKEN` and failed HMS requests (e.g. a network failure).
-            - Only the following failures are counted as `pending` although the device result is `failed`: an APNs request that did not complete (`REQUEST_FAILED`) and the FCM errors `UNAVAILABLE`, `INTERNAL` and `QUOTA_EXCEEDED`.
+            - The following error codes do not increment any provider counter: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`.
+            - An APNs request that did not complete (`REQUEST_FAILED`) and the FCM errors `UNAVAILABLE`, `INTERNAL` and `QUOTA_EXCEEDED` increment `pending`. The device result is still `failed`; the message result is `failed` only if no device accepted the message.
+            - All other failures increment `failed`, including `APNS_ENVIRONMENT_MISMATCH`, the local FCM `MISSING_TOKEN` and failed HMS requests (e.g. a network failure).
 <!-- end -->
 
 <!-- begin api POST /push/message/batch/send  -->
@@ -651,9 +651,9 @@ Sends a message batch - each item in the batch represents a message to given use
           - `error` - Same structure as the message `error`, present only for `failed` status.
       - When the message `status` is `failed`, the message `error` summarizes the failure. If the message was attempted on any device, it is the `error` of the first device in `devices`, the errors of all devices are available in `devices`. If the user has no device, it is `NO_DEVICE` and `devices` is empty.
       - The `apns`, `fcm` and `hms` counters count attempts per device and do not match `messages` one to one. Use `messages` and `devices` for the exact outcome.
-          - Failures that happen before the provider is contacted are not counted: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`.
-          - Other failures are counted as `failed`, including `APNS_ENVIRONMENT_MISMATCH`, the local FCM `MISSING_TOKEN` and failed HMS requests (e.g. a network failure).
-          - Only the following failures are counted as `pending` although the device result is `failed`: an APNs request that did not complete (`REQUEST_FAILED`) and the FCM errors `UNAVAILABLE`, `INTERNAL` and `QUOTA_EXCEEDED`.
+          - The following error codes do not increment any provider counter: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`.
+          - An APNs request that did not complete (`REQUEST_FAILED`) and the FCM errors `UNAVAILABLE`, `INTERNAL` and `QUOTA_EXCEEDED` increment `pending`. The device result is still `failed`; the message result is `failed` only if no device accepted the message.
+          - All other failures increment `failed`, including `APNS_ENVIRONMENT_MISMATCH`, the local FCM `MISSING_TOKEN` and failed HMS requests (e.g. a network failure).
 <!-- end -->
 
 ## Campaign
