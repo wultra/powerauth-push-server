@@ -471,9 +471,10 @@ Send a single push message to given user via provided application, optionally to
         - `devices` - Result of each device the message was sent to, ordered by device registration, empty when the user has no device. The push token and the device ID are not exposed.
             - `platform` - `apns`, `fcm` or `hms`.
             - `status` - `sent` or `failed`.
-            - `providerMessageId` - Message ID assigned by the provider (APNs `apns-id`, FCM message `name`, HMS `requestId`), present for `sent` status when available.
+            - `providerMessageId` - Message ID assigned by the provider (APNs `apns-id`, FCM message `name`, HMS `requestId`), present when the provider returned it, also for `failed` status.
             - `error` - Same structure as the message `error`, present only for `failed` status.
         - When the message `status` is `failed`, the message `error` summarizes the failure. If the message was attempted on any device, it is the `error` of the first device in `devices`, the errors of all devices are available in `devices`. If the user has no device, it is `NO_DEVICE` and `devices` is empty.
+        - The `apns`, `fcm` and `hms` counters count attempts per device and do not match `messages` one to one. A failure is not counted when the message was not handed over to the provider: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`. `APNS_ENVIRONMENT_MISMATCH` is counted as `failed`. A transient error when contacting the provider (e.g. a network failure) is counted as `pending`, although the corresponding device result is `failed`. Use `messages` and `devices` for the exact outcome.
 <!-- end -->
 
 <!-- begin api POST /push/message/batch/send  -->
@@ -643,9 +644,10 @@ Sends a message batch - each item in the batch represents a message to given use
       - `devices` - Result of each device the message was sent to, ordered by device registration, empty when the user has no device. The push token and the device ID are not exposed.
           - `platform` - `apns`, `fcm` or `hms`.
           - `status` - `sent` or `failed`.
-          - `providerMessageId` - Message ID assigned by the provider (APNs `apns-id`, FCM message `name`, HMS `requestId`), present for `sent` status when available.
+          - `providerMessageId` - Message ID assigned by the provider (APNs `apns-id`, FCM message `name`, HMS `requestId`), present when the provider returned it, also for `failed` status.
           - `error` - Same structure as the message `error`, present only for `failed` status.
       - When the message `status` is `failed`, the message `error` summarizes the failure. If the message was attempted on any device, it is the `error` of the first device in `devices`, the errors of all devices are available in `devices`. If the user has no device, it is `NO_DEVICE` and `devices` is empty.
+      - The `apns`, `fcm` and `hms` counters count attempts per device and do not match `messages` one to one. A failure is not counted when the message was not handed over to the provider: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`. `APNS_ENVIRONMENT_MISMATCH` is counted as `failed`. A transient error when contacting the provider (e.g. a network failure) is counted as `pending`, although the corresponding device result is `failed`. Use `messages` and `devices` for the exact outcome.
 <!-- end -->
 
 ## Campaign
