@@ -474,7 +474,10 @@ Send a single push message to given user via provided application, optionally to
             - `providerMessageId` - Message ID assigned by the provider (APNs `apns-id`, FCM message `name`, HMS `requestId`), present when the provider returned it, also for `failed` status.
             - `error` - Same structure as the message `error`, present only for `failed` status.
         - When the message `status` is `failed`, the message `error` summarizes the failure. If the message was attempted on any device, it is the `error` of the first device in `devices`, the errors of all devices are available in `devices`. If the user has no device, it is `NO_DEVICE` and `devices` is empty.
-        - The `apns`, `fcm` and `hms` counters count attempts per device and do not match `messages` one to one. A failure is not counted when the message was not handed over to the provider: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`. `APNS_ENVIRONMENT_MISMATCH` is counted as `failed`. A transient error when contacting the provider (e.g. a network failure) is counted as `pending`, although the corresponding device result is `failed`. Use `messages` and `devices` for the exact outcome.
+        - The `apns`, `fcm` and `hms` counters count attempts per device and do not match `messages` one to one. Use `messages` and `devices` for the exact outcome.
+            - Failures that happen before the provider is contacted are not counted: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`.
+            - Other failures are counted as `failed`, including `APNS_ENVIRONMENT_MISMATCH`, the local FCM `MISSING_TOKEN` and failed HMS requests (e.g. a network failure).
+            - Only the following failures are counted as `pending` although the device result is `failed`: an APNs request that did not complete (`REQUEST_FAILED`) and the FCM errors `UNAVAILABLE`, `INTERNAL` and `QUOTA_EXCEEDED`.
 <!-- end -->
 
 <!-- begin api POST /push/message/batch/send  -->
@@ -647,7 +650,10 @@ Sends a message batch - each item in the batch represents a message to given use
           - `providerMessageId` - Message ID assigned by the provider (APNs `apns-id`, FCM message `name`, HMS `requestId`), present when the provider returned it, also for `failed` status.
           - `error` - Same structure as the message `error`, present only for `failed` status.
       - When the message `status` is `failed`, the message `error` summarizes the failure. If the message was attempted on any device, it is the `error` of the first device in `devices`, the errors of all devices are available in `devices`. If the user has no device, it is `NO_DEVICE` and `devices` is empty.
-      - The `apns`, `fcm` and `hms` counters count attempts per device and do not match `messages` one to one. A failure is not counted when the message was not handed over to the provider: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`. `APNS_ENVIRONMENT_MISMATCH` is counted as `failed`. A transient error when contacting the provider (e.g. a network failure) is counted as `pending`, although the corresponding device result is `failed`. Use `messages` and `devices` for the exact outcome.
+      - The `apns`, `fcm` and `hms` counters count attempts per device and do not match `messages` one to one. Use `messages` and `devices` for the exact outcome.
+          - Failures that happen before the provider is contacted are not counted: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`.
+          - Other failures are counted as `failed`, including `APNS_ENVIRONMENT_MISMATCH`, the local FCM `MISSING_TOKEN` and failed HMS requests (e.g. a network failure).
+          - Only the following failures are counted as `pending` although the device result is `failed`: an APNs request that did not complete (`REQUEST_FAILED`) and the FCM errors `UNAVAILABLE`, `INTERNAL` and `QUOTA_EXCEEDED`.
 <!-- end -->
 
 ## Campaign
