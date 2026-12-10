@@ -59,7 +59,7 @@ The request message accepts a new optional `externalMessageId`, which is returne
 ]
 ```
 
-Each item of `messages` contains `devices` with the result of every device the message was sent to (`platform`, `status`, `providerMessageId` provided by APNs / FCM / HMS for sent messages, and `error` for failed ones). The message `status` is `sent` when at least one device accepted the message, otherwise the message `error` is the error of the first device (ordered by device creation).
+Each item of `messages` contains `devices` with the result of every device the message was sent to (`platform`, `status`, `providerMessageId` provided by APNs / FCM / HMS for sent messages, and `error` for failed ones). The message `status` is `sent` when at least one device accepted the message, otherwise the message `error` summarizes the failure: it is the `error` of the first device in `devices` (ordered by device registration), or `NO_DEVICE` when the user has no device.
 
 Clients that do not know the new field can ignore it. Clients using strict deserialization of the response, or `powerauth-push-model` older than `2.3.0`, may need to be updated.
 

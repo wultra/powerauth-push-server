@@ -26,8 +26,8 @@ import java.util.List;
  *
  * @param externalMessageId External message ID provided by the caller in {@link PushMessage#getExternalMessageId()}.
  * @param status Status of the message.
- * @param error Error, present only when the status is {@link MessageStatus#FAILED}. When the message failed on
- *              several devices, it is the error of the first device in {@code devices}.
+ * @param error Error, present only when the status is {@link MessageStatus#FAILED}. It summarizes the failure: the error of the
+ *              first device in {@code devices}, or {@code NO_DEVICE} when no device was found.
  * @param devices Results of the individual devices ordered by the device registration ID, empty when no device was found.
  * @author Lubos Racansky, lubos.racansky@wultra.com
  */
