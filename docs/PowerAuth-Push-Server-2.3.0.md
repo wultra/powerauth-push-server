@@ -45,10 +45,21 @@ The request message accepts a new optional `externalMessageId`, which is returne
 
 ```json
 "messages": [
-  { "externalMessageId": "msg-001", "status": "sent" },
-  { "externalMessageId": "msg-002", "status": "failed", "error": { "source": "apns", "code": "BadDeviceToken" } }
+  {
+    "externalMessageId": "msg-001",
+    "status": "sent",
+    "devices": [ { "platform": "fcm", "status": "sent", "providerMessageId": "projects/my-project/messages/0:1700000000000000%31bd1c96f9fd7ecd" } ]
+  },
+  {
+    "externalMessageId": "msg-002",
+    "status": "failed",
+    "error": { "source": "apns", "code": "BadDeviceToken" },
+    "devices": [ { "platform": "apns", "status": "failed", "error": { "source": "apns", "code": "BadDeviceToken" } } ]
+  }
 ]
 ```
+
+Each item of `messages` contains `devices` with the result of every device the message was sent to (`platform`, `status`, `providerMessageId` provided by APNs / FCM / HMS for sent messages, and `error` for failed ones). The message `status` is `sent` when at least one device accepted the message, otherwise the message `error` is the error of the first device (ordered by device creation).
 
 Clients that do not know the new field can ignore it. Clients using strict deserialization of the response, or `powerauth-push-model` older than `2.3.0`, may need to be updated.
 

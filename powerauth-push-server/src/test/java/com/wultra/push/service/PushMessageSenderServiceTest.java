@@ -20,6 +20,7 @@ import com.wultra.push.configuration.PushServiceConfiguration;
 import com.wultra.push.model.entity.*;
 import com.wultra.push.model.enumeration.MessageErrorSource;
 import com.wultra.push.model.enumeration.MessageStatus;
+import com.wultra.push.model.enumeration.MobilePlatform;
 import com.wultra.push.model.enumeration.Mode;
 import com.wultra.push.repository.PushDeviceRepository;
 import com.wultra.push.repository.dao.PushMessageDAO;
@@ -95,6 +96,7 @@ class PushMessageSenderServiceTest {
         assertEquals("ext-1", messageResult.externalMessageId());
         assertEquals(MessageStatus.FAILED, messageResult.status());
         assertEquals(PushMessageError.builder().source(MessageErrorSource.INTERNAL).code("NO_DEVICE").build(), messageResult.error());
+        assertEquals(List.of(), messageResult.devices());
     }
 
     @Test
@@ -118,6 +120,7 @@ class PushMessageSenderServiceTest {
         final PushMessageResult result1 = PushMessageResult.builder()
                 .externalMessageId("ext-1")
                 .status(MessageStatus.SENT)
+                .devices(List.of(sentDevice(MobilePlatform.FCM)))
                 .build();
         assertEquals(result1, result.getMessages().get(0));
         final PushMessageResult result2 = PushMessageResult.builder()
@@ -127,6 +130,7 @@ class PushMessageSenderServiceTest {
                         .source(MessageErrorSource.FCM)
                         .code("INVALID_ARGUMENT")
                         .build())
+                .devices(List.of(failedDevice(MobilePlatform.FCM, MessageErrorSource.FCM, "INVALID_ARGUMENT")))
                 .build();
         assertEquals(result2, result.getMessages().get(1));
         assertEquals(1, result.getFcm().getSent());
@@ -147,13 +151,14 @@ class PushMessageSenderServiceTest {
                 .externalMessageId("ext-1")
                 .status(MessageStatus.FAILED)
                 .error(PushMessageError.builder().source(MessageErrorSource.INTERNAL).code("APNS_ENVIRONMENT_MISMATCH").build())
+                .devices(List.of(failedDevice(MobilePlatform.APNS, MessageErrorSource.INTERNAL, "APNS_ENVIRONMENT_MISMATCH")))
                 .build()), result.getMessages());
         assertEquals(1, result.getApns().getFailed());
     }
 
     @Test
     void testMultipleDevicesOneAccepted() throws Exception {
-        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device(), device()));
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device(1L), device(2L)));
         final int[] call = {0};
         doAnswer(invocation -> {
             final PushSendingCallback callback = invocation.getArgument(5);
@@ -167,15 +172,19 @@ class PushMessageSenderServiceTest {
 
         final PushMessageSendResult result = (PushMessageSendResult) tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message("ext-1")));
 
-        assertEquals(List.of(PushMessageResult.builder().externalMessageId("ext-1").status(MessageStatus.SENT).build()), result.getMessages());
+        assertEquals(List.of(PushMessageResult.builder()
+                .externalMessageId("ext-1")
+                .status(MessageStatus.SENT)
+                .devices(List.of(failedDevice(MobilePlatform.FCM, MessageErrorSource.FCM, "INVALID_ARGUMENT"), sentDevice(MobilePlatform.FCM)))
+                .build()), result.getMessages());
     }
 
     @Test
-    void testMultipleDevicesAllFailed() throws Exception {
-        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device(), device()));
+    void testMultipleDevicesAllFailedReportsErrorOfFirstDevice() throws Exception {
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device(2L), device(1L)));
         doAnswer(invocation -> {
             final PushSendingCallback callback = invocation.getArgument(5);
-            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, "INVALID_ARGUMENT");
+            callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, "ERROR_" + invocation.getArgument(4));
             return null;
         }).when(pushSendingWorker).sendMessageToFcm(any(), any(), any(), any(), anyString(), any());
 
@@ -184,8 +193,29 @@ class PushMessageSenderServiceTest {
         assertEquals(List.of(PushMessageResult.builder()
                 .externalMessageId("ext-1")
                 .status(MessageStatus.FAILED)
-                .error(PushMessageError.builder().source(MessageErrorSource.FCM).code("INVALID_ARGUMENT").build())
+                .error(PushMessageError.builder().source(MessageErrorSource.FCM).code("ERROR_token-1").build())
+                .devices(List.of(
+                        failedDevice(MobilePlatform.FCM, MessageErrorSource.FCM, "ERROR_token-1"),
+                        failedDevice(MobilePlatform.FCM, MessageErrorSource.FCM, "ERROR_token-2")))
                 .build()), result.getMessages());
+    }
+
+    @Test
+    void testProviderMessageIdIsReported() throws Exception {
+        when(pushDeviceRepository.findByUserIdAndAppCredentialsId("user", 1L)).thenReturn(List.of(device()));
+        doAnswer(invocation -> {
+            final PushSendingCallback callback = invocation.getArgument(5);
+            callback.didFinishSendingMessage(PushSendingCallback.Result.OK, null, "projects/p/messages/1");
+            return null;
+        }).when(pushSendingWorker).sendMessageToFcm(any(), any(), any(), any(), anyString(), any());
+
+        final PushMessageSendResult result = (PushMessageSendResult) tested.sendPushMessage(APP_ID, Mode.SYNCHRONOUS, List.of(message("ext-1")));
+
+        assertEquals(List.of(DeviceResult.builder()
+                .platform(MobilePlatform.FCM)
+                .status(MessageStatus.SENT)
+                .providerMessageId("projects/p/messages/1")
+                .build()), result.getMessages().get(0).devices());
     }
 
     @Test
@@ -261,6 +291,7 @@ class PushMessageSenderServiceTest {
                 .externalMessageId("ext-1")
                 .status(MessageStatus.FAILED)
                 .error(PushMessageError.builder().source(MessageErrorSource.FCM).code("QUOTA_EXCEEDED").build())
+                .devices(List.of(failedDevice(MobilePlatform.FCM, MessageErrorSource.FCM, "QUOTA_EXCEEDED")))
                 .build()), result.getMessages());
         assertEquals(1, result.getFcm().getPending());
     }
@@ -277,6 +308,7 @@ class PushMessageSenderServiceTest {
                 .externalMessageId("ext-1")
                 .status(MessageStatus.FAILED)
                 .error(PushMessageError.builder().source(MessageErrorSource.INTERNAL).code("APNS_NOT_CONFIGURED").build())
+                .devices(List.of(failedDevice(MobilePlatform.APNS, MessageErrorSource.INTERNAL, "APNS_NOT_CONFIGURED")))
                 .build()), result.getMessages());
     }
 
@@ -297,10 +329,12 @@ class PushMessageSenderServiceTest {
                         .externalMessageId("ext-1")
                         .status(MessageStatus.FAILED)
                         .error(PushMessageError.builder().source(MessageErrorSource.INTERNAL).code("MESSAGE_PREPARATION_FAILED").build())
+                        .devices(List.of(failedDevice(MobilePlatform.FCM, MessageErrorSource.INTERNAL, "MESSAGE_PREPARATION_FAILED")))
                         .build(),
                 PushMessageResult.builder()
                         .externalMessageId("ext-2")
                         .status(MessageStatus.SENT)
+                        .devices(List.of(sentDevice(MobilePlatform.FCM)))
                         .build()), result.getMessages());
         assertEquals(0, result.getFcm().getFailed());
         assertEquals(1, result.getFcm().getSent());
@@ -379,6 +413,25 @@ class PushMessageSenderServiceTest {
         final Object result = tested.sendPushMessage(APP_ID, Mode.ASYNCHRONOUS, List.of(message("ext-1")));
 
         assertFalse(result instanceof PushMessageSendResult);
+    }
+
+    private static DeviceResult sentDevice(final MobilePlatform platform) {
+        return DeviceResult.builder().platform(platform).status(MessageStatus.SENT).build();
+    }
+
+    private static DeviceResult failedDevice(final MobilePlatform platform, final MessageErrorSource source, final String code) {
+        return DeviceResult.builder()
+                .platform(platform)
+                .status(MessageStatus.FAILED)
+                .error(PushMessageError.builder().source(source).code(code).build())
+                .build();
+    }
+
+    private static PushDeviceRegistrationEntity device(final Long id) {
+        final PushDeviceRegistrationEntity device = device();
+        device.setId(id);
+        device.setPushToken("token-" + id);
+        return device;
     }
 
     private static PushDeviceRegistrationEntity device() {

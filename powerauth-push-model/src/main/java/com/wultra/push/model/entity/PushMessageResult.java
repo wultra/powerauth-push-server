@@ -19,12 +19,16 @@ import com.wultra.push.model.enumeration.MessageStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 
+import java.util.List;
+
 /**
  * Result of sending a single push message.
  *
  * @param externalMessageId External message ID provided by the caller in {@link PushMessage#getExternalMessageId()}.
  * @param status Status of the message.
- * @param error Error, present only when the status is {@link MessageStatus#FAILED}.
+ * @param error Error, present only when the status is {@link MessageStatus#FAILED}. When the message failed on
+ *              several devices, it is the error of the first device in {@code devices}.
+ * @param devices Results of the individual devices ordered by the device registration ID, empty when no device was found.
  * @author Lubos Racansky, lubos.racansky@wultra.com
  */
 @Builder
@@ -34,6 +38,8 @@ public record PushMessageResult(
         @Schema(description = "Status of the message.")
         MessageStatus status,
         @Schema(description = "Error, present only for the failed status.")
-        PushMessageError error
+        PushMessageError error,
+        @Schema(description = "Results of the individual devices, empty when no device was found for the user.")
+        List<DeviceResult> devices
 ) {
 }

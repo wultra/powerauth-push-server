@@ -164,7 +164,7 @@ public class PushSendingWorker {
             if (response != null && response.getName() != null) {
                 if (response.getName().matches(FCM_RESPONSE_VALID_REGEXP)) {
                     logger.info("action: sendMessageToFcm, state: succeeded, response: {}", response.getName());
-                    callback.didFinishSendingMessage(PushSendingCallback.Result.OK);
+                    callback.didFinishSendingMessage(PushSendingCallback.Result.OK, null, response.getName());
                 } else {
                     logger.warn("action: sendMessageToFcm, state: failed, response: {}", response.getName());
                     callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_INVALID_RESPONSE);
@@ -233,7 +233,7 @@ public class PushSendingWorker {
             if (HmsClient.SUCCESS_CODE.equals(response.code())) {
                 logger.info("action: sendMessageToHms, state: succeeded, requestId: {}", requestId);
 
-                callback.didFinishSendingMessage(PushSendingCallback.Result.OK);
+                callback.didFinishSendingMessage(PushSendingCallback.Result.OK, null, requestId);
             } else {
                 logger.warn("action: sendMessageToHms, state: failed, requestId: {}, code: {}, message: {}", requestId, response.code(), response.msg());
                 callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, response.code());
@@ -515,7 +515,7 @@ public class PushSendingWorker {
                 final UUID apnsId = response.getApnsId();
                 if (response.isAccepted()) {
                     logger.info("action: sendMessageToApns, state: succeeded, apnsId: {}", apnsId);
-                    callback.didFinishSendingMessage(PushSendingCallback.Result.OK);
+                    callback.didFinishSendingMessage(PushSendingCallback.Result.OK, null, apnsId != null ? apnsId.toString() : null);
                 } else {
                     final Optional<String> rejectionReasonOptional = response.getRejectionReason();
                     String rejectionReason = null;

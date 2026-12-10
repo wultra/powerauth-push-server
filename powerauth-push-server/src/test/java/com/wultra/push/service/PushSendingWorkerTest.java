@@ -26,6 +26,8 @@ import com.wultra.push.model.enumeration.FcmRegistrationType;
 import com.wultra.push.model.enumeration.Priority;
 import com.wultra.push.service.fcm.FcmClient;
 import com.wultra.push.service.fcm.FcmModelConverter;
+import com.wultra.push.service.fcm.model.FcmSuccessResponse;
+import org.springframework.http.ResponseEntity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -82,6 +84,22 @@ class PushSendingWorkerTest {
 
         tested.sendMessageToFcm(fcmClient, new PushMessageBody(), new PushMessageAttributes(), Priority.HIGH, "dummyToken", callback);
         verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, "INVALID_ARGUMENT");
+    }
+
+    @Test
+    void testSendMessageToFcmSuccessReportsProviderMessageId() throws FcmMissingTokenException {
+        final FcmSuccessResponse response = new FcmSuccessResponse();
+        response.setName("projects/p/messages/1");
+        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.REGISTRATION_TOKEN);
+        doAnswer(invocation -> {
+            final Consumer<ResponseEntity<FcmSuccessResponse>> onSuccess = invocation.getArgument(2);
+            onSuccess.accept(ResponseEntity.ok(response));
+            return null;
+        }).when(fcmClient).exchange(any(), anyBoolean(), any(), any());
+
+        tested.sendMessageToFcm(fcmClient, new PushMessageBody(), new PushMessageAttributes(), Priority.HIGH, "dummyToken", callback);
+
+        verify(callback).didFinishSendingMessage(PushSendingCallback.Result.OK, null, "projects/p/messages/1");
     }
 
     @Test

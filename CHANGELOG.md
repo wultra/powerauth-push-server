@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added support for Firebase Installation IDs (FID) configurable per application via FCM registration type [(#1198)](https://github.com/wultra/powerauth-push-server/issues/1198)
 - Added optional `externalMessageId` to `PushMessage` and per-message results (`messages`) to the push message send response, `externalMessageId` is stored with the message in the `push_message` table [(#1201)](https://github.com/wultra/powerauth-push-server/issues/1201)
+- Added per-device results (`devices`) with the provider message ID to each item of `messages` in the push message send response [(#1208)](https://github.com/wultra/powerauth-push-server/issues/1208)
 
 ### Fixed
 
