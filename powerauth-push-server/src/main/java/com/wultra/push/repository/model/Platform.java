@@ -15,6 +15,8 @@
  */
 package com.wultra.push.repository.model;
 
+import com.wultra.push.model.enumeration.MobilePlatform;
+
 /**
  * Platform enum for {@link PushDeviceRegistrationEntity#getPlatform()}.
  *
@@ -60,6 +62,19 @@ public enum Platform {
     /**
      * Huawei Mobile Services (HMS) platform.
      */
-    HMS
+    HMS;
+
+    /**
+     * Converts this platform to the one exposed in the API, deprecated values are mapped to their replacements.
+     *
+     * @return Corresponding {@link MobilePlatform}.
+     */
+    public MobilePlatform toMobilePlatform() {
+        return switch (this) {
+            case IOS, APNS -> MobilePlatform.APNS;
+            case ANDROID, FCM -> MobilePlatform.FCM;
+            case HUAWEI, HMS -> MobilePlatform.HMS;
+        };
+    }
 
 }
