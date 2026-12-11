@@ -529,12 +529,11 @@ public class PushMessageSenderService {
     }
 
     /**
-     * Converts this platform to the platform exposed in the API, deprecated values are mapped to their replacements.
+     * Converts the given source to the platform exposed in the API, deprecated values are mapped to their replacements.
      *
      * @param source Platform to convert.
      * @return Corresponding {@link MobilePlatform}.
      */
-    @SuppressWarnings("deprecation")
     private static MobilePlatform toMobilePlatform(final Platform source) {
         return switch (source) {
             case IOS, APNS -> MobilePlatform.APNS;
