@@ -15,6 +15,10 @@
  */
 package com.wultra.push.service;
 
+import com.eatthepath.pushy.apns.ApnsClient;
+import com.eatthepath.pushy.apns.PushNotificationResponse;
+import com.eatthepath.pushy.apns.util.SimpleApnsPushNotification;
+import com.eatthepath.pushy.apns.util.concurrent.PushNotificationFuture;
 import com.google.firebase.messaging.Message;
 import com.google.firebase.messaging.MessagingErrorCode;
 import com.wultra.core.rest.client.base.RestClientException;
@@ -26,6 +30,10 @@ import com.wultra.push.model.enumeration.FcmRegistrationType;
 import com.wultra.push.model.enumeration.Priority;
 import com.wultra.push.service.fcm.FcmClient;
 import com.wultra.push.service.fcm.FcmModelConverter;
+import com.wultra.push.service.fcm.model.FcmSuccessResponse;
+import com.wultra.push.service.hms.HmsClient;
+import com.wultra.push.service.hms.HmsSendResponse;
+import org.springframework.http.ResponseEntity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -36,7 +44,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import reactor.core.publisher.Mono;
+
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -54,6 +66,15 @@ class PushSendingWorkerTest {
 
     @Mock
     private FcmClient fcmClient;
+
+    @Mock
+    private HmsClient hmsClient;
+
+    @Mock
+    private ApnsClient apnsClient;
+
+    @Mock
+    private PushNotificationResponse<SimpleApnsPushNotification> apnsResponse;
 
     @Mock
     private PushSendingCallback callback;
@@ -82,6 +103,87 @@ class PushSendingWorkerTest {
 
         tested.sendMessageToFcm(fcmClient, new PushMessageBody(), new PushMessageAttributes(), Priority.HIGH, "dummyToken", callback);
         verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, "INVALID_ARGUMENT");
+    }
+
+    @Test
+    void testSendMessageToFcmSuccessReportsProviderMessageId() throws FcmMissingTokenException {
+        final FcmSuccessResponse response = new FcmSuccessResponse();
+        response.setName("projects/p/messages/1");
+        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.REGISTRATION_TOKEN);
+        doAnswer(invocation -> {
+            final Consumer<ResponseEntity<FcmSuccessResponse>> onSuccess = invocation.getArgument(2);
+            onSuccess.accept(ResponseEntity.ok(response));
+            return null;
+        }).when(fcmClient).exchange(any(), anyBoolean(), any(), any());
+
+        tested.sendMessageToFcm(fcmClient, new PushMessageBody(), new PushMessageAttributes(), Priority.HIGH, "dummyToken", callback);
+
+        verify(callback).didFinishSendingMessage(PushSendingCallback.Result.OK, null, "projects/p/messages/1");
+    }
+
+    @Test
+    void testSendMessageToFcmInvalidResponseFormatReportsProviderMessageId() throws FcmMissingTokenException {
+        final FcmSuccessResponse response = new FcmSuccessResponse();
+        response.setName("invalid");
+        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.REGISTRATION_TOKEN);
+        doAnswer(invocation -> {
+            final Consumer<ResponseEntity<FcmSuccessResponse>> onSuccess = invocation.getArgument(2);
+            onSuccess.accept(ResponseEntity.ok(response));
+            return null;
+        }).when(fcmClient).exchange(any(), anyBoolean(), any(), any());
+
+        tested.sendMessageToFcm(fcmClient, new PushMessageBody(), new PushMessageAttributes(), Priority.HIGH, "dummyToken", callback);
+
+        verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED, "INVALID_RESPONSE", "invalid");
+    }
+
+    @Test
+    void testSendMessageToHmsSuccessReportsProviderMessageId() throws Exception {
+        when(hmsClient.sendMessage(any(), eq(false))).thenReturn(Mono.just(new HmsSendResponse(HmsClient.SUCCESS_CODE, "Success", "hms-request-1")));
+
+        tested.sendMessageToHms(hmsClient, new PushMessageBody(), new PushMessageAttributes(), Priority.HIGH, "dummyToken", callback);
+
+        verify(callback).didFinishSendingMessage(PushSendingCallback.Result.OK, null, "hms-request-1");
+    }
+
+    @Test
+    void testSendMessageToHmsFailureReportsProviderMessageId() throws Exception {
+        when(hmsClient.sendMessage(any(), eq(false))).thenReturn(Mono.just(new HmsSendResponse("80300007", "Invalid token", "hms-request-2")));
+
+        tested.sendMessageToHms(hmsClient, new PushMessageBody(), new PushMessageAttributes(), Priority.HIGH, "dummyToken", callback);
+
+        verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED, "80300007", "hms-request-2");
+    }
+
+    @Test
+    void testSendMessageToApnsAcceptedReportsProviderMessageId() {
+        final UUID apnsId = UUID.randomUUID();
+        when(apnsResponse.getApnsId()).thenReturn(apnsId);
+        when(apnsResponse.isAccepted()).thenReturn(true);
+        mockApnsResponse();
+
+        tested.sendMessageToApns(apnsClient, new PushMessageBody(), new PushMessageAttributes(), Priority.HIGH, "dummyToken", "topic", callback);
+
+        verify(callback, timeout(2000)).didFinishSendingMessage(PushSendingCallback.Result.OK, null, apnsId.toString());
+    }
+
+    @Test
+    void testSendMessageToApnsRejectedReportsProviderMessageId() {
+        final UUID apnsId = UUID.randomUUID();
+        when(apnsResponse.getApnsId()).thenReturn(apnsId);
+        when(apnsResponse.isAccepted()).thenReturn(false);
+        when(apnsResponse.getRejectionReason()).thenReturn(Optional.of("BadDeviceToken"));
+        mockApnsResponse();
+
+        tested.sendMessageToApns(apnsClient, new PushMessageBody(), new PushMessageAttributes(), Priority.HIGH, "dummyToken", "topic", callback);
+
+        verify(callback, timeout(2000)).didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, "BadDeviceToken", apnsId.toString());
+    }
+
+    private void mockApnsResponse() {
+        final PushNotificationFuture<SimpleApnsPushNotification, PushNotificationResponse<SimpleApnsPushNotification>> future = new PushNotificationFuture<>(null);
+        future.complete(apnsResponse);
+        doReturn(future).when(apnsClient).sendNotification(any());
     }
 
     @Test

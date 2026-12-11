@@ -21,11 +21,7 @@ import com.github.benmanes.caffeine.cache.LoadingCache;
 import com.wultra.push.configuration.PushServiceConfiguration;
 import com.wultra.push.errorhandling.exceptions.PushServerException;
 import com.wultra.push.model.entity.*;
-import com.wultra.push.model.enumeration.ApnsEnvironment;
-import com.wultra.push.model.enumeration.MessageErrorSource;
-import com.wultra.push.model.enumeration.MessageStatus;
-import com.wultra.push.model.enumeration.Mode;
-import com.wultra.push.model.enumeration.Priority;
+import com.wultra.push.model.enumeration.*;
 import com.wultra.push.model.validator.PushMessageValidator;
 import com.wultra.push.repository.PushDeviceRepository;
 import com.wultra.push.repository.dao.PushMessageDAO;
@@ -39,13 +35,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Phaser;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 /**
  * Class responsible for sending push notifications to devices based on platform.
@@ -70,7 +67,6 @@ public class PushMessageSenderService {
     private static final String ERROR_HMS_NOT_CONFIGURED = "HMS_NOT_CONFIGURED";
     private static final String ERROR_APNS_ENVIRONMENT_MISMATCH = "APNS_ENVIRONMENT_MISMATCH";
     private static final String ERROR_MESSAGE_PREPARATION = "MESSAGE_PREPARATION_FAILED";
-    private static final String ERROR_UNKNOWN = "UNKNOWN";
 
     /**
      * Send push notifications to given application.
@@ -108,7 +104,7 @@ public class PushMessageSenderService {
             final AppCredentialsEntity appCredentials = pushClient.getAppCredentials();
             final List<PushDeviceRegistrationEntity> devices = getPushDevices(appCredentials.getId(), pushMessage.getUserId(), pushMessage.getActivationId());
             if (devices.isEmpty()) {
-                delivery.addInternalFailure(ERROR_NO_DEVICE);
+                delivery.addNoDevice();
             }
 
             // Iterate over all devices for given user
@@ -121,7 +117,7 @@ public class PushMessageSenderService {
                 final boolean isMessagePersonal = pushMessage.getAttributes() != null && pushMessage.getAttributes().getPersonal();
                 final boolean isDeviceActive = device.getActive();
                 if (isMessagePersonal && !isDeviceActive) {
-                    failInternally(delivery, pushMessageObject, ERROR_DEVICE_INACTIVE);
+                    failInternally(delivery, device, pushMessageObject, ERROR_DEVICE_INACTIVE);
                 } else {
 
                     // Register phaser for synchronization
@@ -148,7 +144,7 @@ public class PushMessageSenderService {
                             final ApnsClient apnsClient = ApnsEnvironment.PRODUCTION.getKey().equals(apnsEnvironment) ? pushClient.getApnsClientProduction() : pushClient.getApnsClientDevelopment();
                             if (apnsClient == null) {
                                 logger.error("Push message cannot be sent to APNs because APNs is not configured in push server.");
-                                failInternally(delivery, pushMessageObject, ERROR_APNS_NOT_CONFIGURED);
+                                failInternally(delivery, device, pushMessageObject, ERROR_APNS_NOT_CONFIGURED);
                                 arriveAndDeregisterPhaserForMode(phaser, mode);
                                 continue;
                             }
@@ -157,7 +153,7 @@ public class PushMessageSenderService {
                         } else if (platform == Platform.ANDROID || platform == Platform.FCM) {
                             if (pushClient.getFcmClient() == null) {
                                 logger.error("Push message cannot be sent to FCM because FCM is not configured in push server.");
-                                failInternally(delivery, pushMessageObject, ERROR_FCM_NOT_CONFIGURED);
+                                failInternally(delivery, device, pushMessageObject, ERROR_FCM_NOT_CONFIGURED);
                                 arriveAndDeregisterPhaserForMode(phaser, mode);
                                 continue;
                             }
@@ -167,7 +163,7 @@ public class PushMessageSenderService {
                         } else if (platform == Platform.HUAWEI || platform == Platform.HMS) {
                             if (pushClient.getHmsClient() == null) {
                                 logger.error("Push message cannot be sent to HMS because HMS is not configured in push server.");
-                                failInternally(delivery, pushMessageObject, ERROR_HMS_NOT_CONFIGURED);
+                                failInternally(delivery, device, pushMessageObject, ERROR_HMS_NOT_CONFIGURED);
                                 arriveAndDeregisterPhaserForMode(phaser, mode);
                                 continue;
                             }
@@ -177,7 +173,7 @@ public class PushMessageSenderService {
                         }
                     } catch (RuntimeException | PushServerException e) {
                         logger.error("Push message cannot be prepared for sending: {}", e.getMessage(), e);
-                        failInternally(delivery, pushMessageObject, ERROR_MESSAGE_PREPARATION);
+                        failInternally(delivery, device, pushMessageObject, ERROR_MESSAGE_PREPARATION);
                         arriveAndDeregisterPhaserForMode(phaser, mode);
                     }
                 }
@@ -204,11 +200,18 @@ public class PushMessageSenderService {
         final PushMessageEntity pushMessageObject = context.pushMessageObject();
         final Long deviceId = context.device().getId();
         final String pushToken = context.device().getPushToken();
-        return (sendingResult, errorCode) -> {
+        return (sendingResult, errorCode, providerMessageId) -> {
             try {
                 // Missing OAuth token is a local failure, FCM was never contacted
                 final MessageErrorSource source = PushSendingWorker.ERROR_MISSING_TOKEN.equals(errorCode) ? MessageErrorSource.INTERNAL : errorSource;
-                context.attemptRecorder().accept(new DeliveryAttempt(sendingResult, source, errorCode));
+                context.attemptRecorder().accept(DeliveryAttempt.builder()
+                        .deviceId(deviceId)
+                        .platform(toMobilePlatform(context.device().getPlatform()))
+                        .result(sendingResult)
+                        .source(source)
+                        .errorCode(errorCode)
+                        .providerMessageId(providerMessageId)
+                        .build());
                 switch (sendingResult) {
                     case OK -> {
                         platformCounters.sent().incrementAndGet();
@@ -303,7 +306,7 @@ public class PushMessageSenderService {
     }
 
     private PushSendingCallback createPushSendingCallback(final String token, final PushMessageEntity pushMessageObject, final AppRelatedPushClient pushClient) {
-        return (result, errorCode) -> {
+        return (result, errorCode, providerMessageId) -> {
             switch (result) {
                 case OK -> updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.SENT);
                 case PENDING -> updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.PENDING);
@@ -368,8 +371,13 @@ public class PushMessageSenderService {
      * A failure to persist the status is logged and not propagated, so that the failure is always recorded in the
      * delivery and the remaining batch continues.
      */
-    private void failInternally(final MessageDelivery delivery, final PushMessageEntity pushMessageObject, final String errorCode) {
-        delivery.addInternalFailure(errorCode);
+    private void failInternally(
+            final MessageDelivery delivery,
+            final PushDeviceRegistrationEntity device,
+            final PushMessageEntity pushMessageObject,
+            final String errorCode) {
+
+        delivery.addInternalFailure(device, errorCode);
         try {
             updateStatusAndPersist(pushMessageObject, PushMessageEntity.Status.FAILED);
         } catch (Exception e) {
@@ -472,48 +480,65 @@ public class PushMessageSenderService {
     }
 
     /**
-     * Outcome of delivering a push message to a single device.
-     *
-     * @param result Result reported by the sending worker.
-     * @param source Source of the result.
-     * @param errorCode Error code, may be {@code null}.
-     */
-    private record DeliveryAttempt(PushSendingCallback.Result result, MessageErrorSource source, String errorCode) {
-    }
-
-    /**
      * Delivery attempts of a single push message to all its devices. The queue is filled concurrently from
      * sending callbacks and evaluated after all callbacks have finished.
      *
      * @param externalMessageId External message ID.
-     * @param attempts Delivery attempts, one per device or internal failure.
+     * @param attempts Delivery attempts, one per device, or a single attempt without a device when none was found.
      */
     private record MessageDelivery(String externalMessageId, Queue<DeliveryAttempt> attempts) {
 
-        private void addInternalFailure(final String errorCode) {
-            attempts.add(new DeliveryAttempt(PushSendingCallback.Result.FAILED, MessageErrorSource.INTERNAL, errorCode));
+        private void addNoDevice() {
+            attempts.add(DeliveryAttempt.builder()
+                    .result(PushSendingCallback.Result.FAILED)
+                    .source(MessageErrorSource.INTERNAL)
+                    .errorCode(ERROR_NO_DEVICE)
+                    .build());
         }
 
-        // The message is sent if at least one device accepted it, failed otherwise.
+        private void addInternalFailure(final PushDeviceRegistrationEntity device, final String errorCode) {
+            attempts.add(DeliveryAttempt.builder()
+                    .deviceId(device.getId())
+                    .platform(toMobilePlatform(device.getPlatform()))
+                    .result(PushSendingCallback.Result.FAILED)
+                    .source(MessageErrorSource.INTERNAL)
+                    .errorCode(errorCode)
+                    .build());
+        }
+
+        // The message is sent if at least one device accepted it, failed otherwise with the error of the first device.
         private PushMessageResult toResult() {
-            final PushMessageResult.PushMessageResultBuilder builder = PushMessageResult.builder().externalMessageId(externalMessageId);
-            if (attempts.stream().anyMatch(attempt -> attempt.result() == PushSendingCallback.Result.OK)) {
+            final List<DeliveryAttempt> deviceAttempts = attempts.stream()
+                    .filter(attempt -> attempt.platform() != null)
+                    .sorted(Comparator.comparing(DeliveryAttempt::deviceId, Comparator.nullsLast(Comparator.naturalOrder())))
+                    .toList();
+            final PushMessageResult.PushMessageResultBuilder builder = PushMessageResult.builder()
+                    .externalMessageId(externalMessageId)
+                    .devices(deviceAttempts.stream().map(DeliveryAttempt::toDeviceResult).toList());
+            if (deviceAttempts.stream().anyMatch(attempt -> attempt.result() == PushSendingCallback.Result.OK)) {
                 return builder.status(MessageStatus.SENT).build();
             }
-            final PushMessageError error = attempts.stream()
+            final PushMessageError error = Stream.concat(deviceAttempts.stream(), attempts.stream())
                     .findFirst()
-                    .map(MessageDelivery::convert)
-                    .orElseGet(() -> PushMessageError.builder().source(MessageErrorSource.INTERNAL).code(ERROR_UNKNOWN).build());
+                    .map(DeliveryAttempt::toError)
+                    .orElseGet(() -> PushMessageError.builder().source(MessageErrorSource.INTERNAL).code(DeliveryAttempt.ERROR_UNKNOWN).build());
             return builder.status(MessageStatus.FAILED)
                     .error(error)
                     .build();
         }
+    }
 
-        private static PushMessageError convert(final DeliveryAttempt attempt) {
-            return PushMessageError.builder()
-                    .source(attempt.source())
-                    .code(Objects.requireNonNullElse(attempt.errorCode(), ERROR_UNKNOWN))
-                    .build();
-        }
+    /**
+     * Converts the given source to the platform exposed in the API, deprecated values are mapped to their replacements.
+     *
+     * @param source Platform to convert.
+     * @return Corresponding {@link MobilePlatform}.
+     */
+    private static MobilePlatform toMobilePlatform(final Platform source) {
+        return switch (source) {
+            case IOS, APNS -> MobilePlatform.APNS;
+            case ANDROID, FCM -> MobilePlatform.FCM;
+            case HUAWEI, HMS -> MobilePlatform.HMS;
+        };
     }
 }

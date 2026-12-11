@@ -441,7 +441,14 @@ Send a single push message to given user via provided application, optionally to
       "messages": [
         {
           "externalMessageId": "msg-001",
-          "status": "sent"
+          "status": "sent",
+          "devices": [
+            {
+              "platform": "fcm",
+              "status": "sent",
+              "providerMessageId": "projects/my-project/messages/0:1700000000000000%31bd1c96f9fd7ecd"
+            }
+          ]
         }
       ]
     }
@@ -461,6 +468,16 @@ Send a single push message to given user via provided application, optionally to
         - `error` - Present only for `failed` status.
             - `source` - `apns`, `fcm`, `hms` or `internal`.
             - `code` - Error code. For `apns` the APNs rejection reason (e.g. `BadDeviceToken`), for `fcm` the FCM error code, for `hms` the HMS result code. For `internal` one of `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED`, `APNS_ENVIRONMENT_MISMATCH`, `MESSAGE_PREPARATION_FAILED`.
+        - `devices` - Result of each device the message was sent to, ordered by device registration, empty when the user has no device. The push token and the device ID are not exposed.
+            - `platform` - `apns`, `fcm` or `hms`.
+            - `status` - `sent` or `failed`.
+            - `providerMessageId` - Message ID assigned by the provider (APNs `apns-id`, FCM message `name`, HMS `requestId`), present when the provider returned it, also for `failed` status.
+            - `error` - Same structure as the message `error`, present only for `failed` status.
+        - When the message `status` is `failed`, the message `error` summarizes the failure. If the message was attempted on any device, it is the `error` of the first device in `devices`, the errors of all devices are available in `devices`. If the user has no device, it is `NO_DEVICE` and `devices` is empty.
+        - The `apns`, `fcm` and `hms` counters count attempts per device and do not match `messages` one to one. Use `messages` and `devices` for the exact outcome.
+            - The following error codes do not increment any provider counter: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`.
+            - An APNs request that did not complete (`REQUEST_FAILED`) and the FCM errors `UNAVAILABLE`, `INTERNAL` and `QUOTA_EXCEEDED` increment `pending`. The device result is still `failed`; the message result is `failed` only if no device accepted the message.
+            - All other failures increment `failed`, including `APNS_ENVIRONMENT_MISMATCH`, the local FCM `MISSING_TOKEN` and failed HMS requests (e.g. a network failure).
 <!-- end -->
 
 <!-- begin api POST /push/message/batch/send  -->
@@ -582,7 +599,14 @@ Sends a message batch - each item in the batch represents a message to given use
       "messages": [
         {
           "externalMessageId": "msg-001",
-          "status": "sent"
+          "status": "sent",
+          "devices": [
+            {
+              "platform": "fcm",
+              "status": "sent",
+              "providerMessageId": "projects/my-project/messages/0:1700000000000000%31bd1c96f9fd7ecd"
+            }
+          ]
         },
         {
           "externalMessageId": "msg-002",
@@ -590,7 +614,17 @@ Sends a message batch - each item in the batch represents a message to given use
           "error": {
             "source": "apns",
             "code": "BadDeviceToken"
-          }
+          },
+          "devices": [
+            {
+              "platform": "apns",
+              "status": "failed",
+              "error": {
+                "source": "apns",
+                "code": "BadDeviceToken"
+              }
+            }
+          ]
         }
       ]
     }
@@ -610,6 +644,16 @@ Sends a message batch - each item in the batch represents a message to given use
       - `error` - Present only for `failed` status.
           - `source` - `apns`, `fcm`, `hms` or `internal`.
           - `code` - Error code. For `apns` the APNs rejection reason (e.g. `BadDeviceToken`), for `fcm` the FCM error code, for `hms` the HMS result code. For `internal` one of `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED`, `APNS_ENVIRONMENT_MISMATCH`, `MESSAGE_PREPARATION_FAILED`.
+      - `devices` - Result of each device the message was sent to, ordered by device registration, empty when the user has no device. The push token and the device ID are not exposed.
+          - `platform` - `apns`, `fcm` or `hms`.
+          - `status` - `sent` or `failed`.
+          - `providerMessageId` - Message ID assigned by the provider (APNs `apns-id`, FCM message `name`, HMS `requestId`), present when the provider returned it, also for `failed` status.
+          - `error` - Same structure as the message `error`, present only for `failed` status.
+      - When the message `status` is `failed`, the message `error` summarizes the failure. If the message was attempted on any device, it is the `error` of the first device in `devices`, the errors of all devices are available in `devices`. If the user has no device, it is `NO_DEVICE` and `devices` is empty.
+      - The `apns`, `fcm` and `hms` counters count attempts per device and do not match `messages` one to one. Use `messages` and `devices` for the exact outcome.
+          - The following error codes do not increment any provider counter: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`.
+          - An APNs request that did not complete (`REQUEST_FAILED`) and the FCM errors `UNAVAILABLE`, `INTERNAL` and `QUOTA_EXCEEDED` increment `pending`. The device result is still `failed`; the message result is `failed` only if no device accepted the message.
+          - All other failures increment `failed`, including `APNS_ENVIRONMENT_MISMATCH`, the local FCM `MISSING_TOKEN` and failed HMS requests (e.g. a network failure).
 <!-- end -->
 
 ## Campaign

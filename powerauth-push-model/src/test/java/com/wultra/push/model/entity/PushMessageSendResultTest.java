@@ -18,10 +18,13 @@ package com.wultra.push.model.entity;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.wultra.push.model.enumeration.MessageErrorSource;
 import com.wultra.push.model.enumeration.MessageStatus;
+import com.wultra.push.model.enumeration.MobilePlatform;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -51,6 +54,38 @@ class PushMessageSendResultTest {
         assertEquals("failed", messages.get(1).get("status").asString());
         assertEquals("apns", messages.get(1).get("error").get("source").asString());
         assertEquals("BadDeviceToken", messages.get(1).get("error").get("code").asString());
+    }
+
+    @Test
+    void testDevicesSerialization() {
+        final PushMessageError error = PushMessageError.builder().source(MessageErrorSource.APNS).code("BadDeviceToken").build();
+        final PushMessageSendResult result = new PushMessageSendResult();
+        result.getMessages().add(PushMessageResult.builder()
+                .externalMessageId("a")
+                .status(MessageStatus.SENT)
+                .devices(List.of(DeviceResult.builder().platform(MobilePlatform.FCM).status(MessageStatus.SENT).providerMessageId("fcm-id").build()))
+                .build());
+        result.getMessages().add(PushMessageResult.builder()
+                .externalMessageId("b")
+                .status(MessageStatus.FAILED)
+                .error(error)
+                .devices(List.of(DeviceResult.builder().platform(MobilePlatform.APNS).status(MessageStatus.FAILED).error(error).build()))
+                .build());
+
+        final JsonNode messages = objectMapper.readTree(objectMapper.writeValueAsString(result)).get("messages");
+
+        final JsonNode sentDevice = messages.get(0).get("devices").get(0);
+        assertEquals("fcm", sentDevice.get("platform").asString());
+        assertEquals("sent", sentDevice.get("status").asString());
+        assertEquals("fcm-id", sentDevice.get("providerMessageId").asString());
+        assertFalse(sentDevice.has("error"));
+
+        final JsonNode failedDevice = messages.get(1).get("devices").get(0);
+        assertEquals("apns", failedDevice.get("platform").asString());
+        assertEquals("failed", failedDevice.get("status").asString());
+        assertFalse(failedDevice.has("providerMessageId"));
+        assertEquals("apns", failedDevice.get("error").get("source").asString());
+        assertEquals("BadDeviceToken", failedDevice.get("error").get("code").asString());
     }
 
     @Test
