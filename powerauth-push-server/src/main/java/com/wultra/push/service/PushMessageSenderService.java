@@ -205,7 +205,7 @@ public class PushMessageSenderService {
                 // Missing OAuth token is a local failure, FCM was never contacted
                 final MessageErrorSource source = PushSendingWorker.ERROR_MISSING_TOKEN.equals(errorCode) ? MessageErrorSource.INTERNAL : errorSource;
                 context.attemptRecorder().accept(DeliveryAttempt.builder()
-                        .deviceId(context.device().getId())
+                        .deviceId(deviceId)
                         .platform(toMobilePlatform(context.device().getPlatform()))
                         .result(sendingResult)
                         .source(source)
