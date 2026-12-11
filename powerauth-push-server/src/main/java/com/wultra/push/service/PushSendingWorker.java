@@ -167,7 +167,7 @@ public class PushSendingWorker {
                     callback.didFinishSendingMessage(PushSendingCallback.Result.OK, null, response.getName());
                 } else {
                     logger.warn("action: sendMessageToFcm, state: failed, response: {}", response.getName());
-                    callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_INVALID_RESPONSE);
+                    callback.didFinishSendingMessage(PushSendingCallback.Result.FAILED, ERROR_INVALID_RESPONSE, response.getName());
                 }
             } else {
                 // This state should not happen, only in case when response from server is invalid
