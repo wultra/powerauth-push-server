@@ -1573,7 +1573,8 @@ Update an FCM configuration.
 <!-- begin api PUT /admin/app/android/update -->
 ### Update Android Configuration
 
-Update an Android configuration (deprecated). The FCM registration type is preserved.
+Update an Android configuration (deprecated). This endpoint does not accept `registrationType` and always sets it to `REGISTRATION_TOKEN`, even if the application was configured to use `FID`.
+To rotate credentials without switching away from `FID`, use [Update FCM Configuration](#update-fcm-configuration) and explicitly set `"registrationType": "FID"`.
 
 #### Request
 

@@ -31,6 +31,8 @@ The column `external_message_id` and the index `push_message_external_message_id
 
 The request of `POST` / `PUT` `/admin/app/fcm` contains a new optional property `registrationType` with values `REGISTRATION_TOKEN` or `FID`.
 When it is omitted, `REGISTRATION_TOKEN` is used.
+The deprecated `POST` / `PUT` `/admin/app/android/update` endpoint does not accept `registrationType` and always sets it to `REGISTRATION_TOKEN`.
+When rotating credentials for an application already using `FID`, use `/admin/app/fcm` and explicitly set `"registrationType": "FID"` to keep that mode.
 
 The response of `POST /admin/app/detail` contains a new property `fcmRegistrationType` when `includeFcm` is requested.
 
