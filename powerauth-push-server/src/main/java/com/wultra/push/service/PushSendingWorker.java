@@ -92,6 +92,9 @@ public class PushSendingWorker {
     private static final String ERROR_UNKNOWN                   = "UNKNOWN";
 
 
+    // FCM errors worth retrying later, including the top-level statuses reported when the response has no FCM specific details
+    private static final Set<String> FCM_TRANSIENT_ERRORS        = Set.of("UNAVAILABLE", "INTERNAL", "QUOTA_EXCEEDED", "RESOURCE_EXHAUSTED", "DEADLINE_EXCEEDED");
+
     // Maximum Android TTL value in seconds, see: https://firebase.google.com/docs/cloud-messaging/concept-options#ttl
     private static final int ANDROID_TTL_SECONDS_MAX            = 2_419_200;
 
@@ -194,9 +197,12 @@ public class PushSendingWorker {
                         return;
                     }
                     case UNAVAILABLE, INTERNAL, QUOTA_EXCEEDED -> {
+                        // INTERNAL is also the fallback for responses without FCM specific details, such as PERMISSION_DENIED,
+                        // the error name tells whether the failure is really transient.
                         // TODO - implement throttling of messages, see:
                         // https://firebase.google.com/docs/cloud-messaging/admin/errors
-                        callback.didFinishSendingMessage(PushSendingCallback.Result.PENDING, errorName);
+                        final PushSendingCallback.Result result = FCM_TRANSIENT_ERRORS.contains(errorName) ? PushSendingCallback.Result.PENDING : PushSendingCallback.Result.FAILED;
+                        callback.didFinishSendingMessage(result, errorName);
                         return;
                     }
                     default -> {
