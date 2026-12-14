@@ -478,7 +478,7 @@ Send a single push message to given user via provided application, optionally to
             - The following error codes do not increment any provider counter: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`.
             - An APNs request that did not complete (`REQUEST_FAILED`) and the transient FCM errors `UNAVAILABLE`, `INTERNAL`, `QUOTA_EXCEEDED`, `RESOURCE_EXHAUSTED` and `DEADLINE_EXCEEDED` increment `pending`. Other FCM errors, such as `PERMISSION_DENIED` or `UNAUTHENTICATED`, increment `failed`. The device result is still `failed`; the message result is `failed` only if no device accepted the message.
             - All other failures increment `failed`, including `APNS_ENVIRONMENT_MISMATCH`, the local FCM `MISSING_TOKEN` and failed HMS requests (e.g. a network failure).
-            - Errors are evaluated in this order: `NO_DEVICE`, `DEVICE_INACTIVE`, the not configured errors, `APNS_ENVIRONMENT_MISMATCH` and then the errors of the provider. For example, an APNs device registered for the `development` environment on a server in the production mode reports `APNS_ENVIRONMENT_MISMATCH` even when APNs is not configured for the application.
+            - Errors are evaluated in this order: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_ENVIRONMENT_MISMATCH` (APNs devices only), the not configured errors and then the errors of the provider. For example, an APNs device registered for the `development` environment on a server in the production mode reports `APNS_ENVIRONMENT_MISMATCH` even when APNs is not configured for the application.
 <!-- end -->
 
 <!-- begin api POST /push/message/batch/send  -->
@@ -655,7 +655,7 @@ Sends a message batch - each item in the batch represents a message to given use
           - The following error codes do not increment any provider counter: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`.
           - An APNs request that did not complete (`REQUEST_FAILED`) and the transient FCM errors `UNAVAILABLE`, `INTERNAL`, `QUOTA_EXCEEDED`, `RESOURCE_EXHAUSTED` and `DEADLINE_EXCEEDED` increment `pending`. Other FCM errors, such as `PERMISSION_DENIED` or `UNAUTHENTICATED`, increment `failed`. The device result is still `failed`; the message result is `failed` only if no device accepted the message.
           - All other failures increment `failed`, including `APNS_ENVIRONMENT_MISMATCH`, the local FCM `MISSING_TOKEN` and failed HMS requests (e.g. a network failure).
-          - Errors are evaluated in this order: `NO_DEVICE`, `DEVICE_INACTIVE`, the not configured errors, `APNS_ENVIRONMENT_MISMATCH` and then the errors of the provider. For example, an APNs device registered for the `development` environment on a server in the production mode reports `APNS_ENVIRONMENT_MISMATCH` even when APNs is not configured for the application.
+          - Errors are evaluated in this order: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_ENVIRONMENT_MISMATCH` (APNs devices only), the not configured errors and then the errors of the provider. For example, an APNs device registered for the `development` environment on a server in the production mode reports `APNS_ENVIRONMENT_MISMATCH` even when APNs is not configured for the application.
 <!-- end -->
 
 ## Campaign
