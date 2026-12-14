@@ -17,12 +17,4 @@
         </addColumn>
     </changeSet>
 
-    <changeSet id="2" logicalFilePath="powerauth-push-server/2.3.x/20261214-fcm-registration-type.xml" author="Lubos Racansky">
-        <comment>Convert legacy fcm_registration_type value REGISTRATION_TOKEN to AUTO</comment>
-        <update tableName="push_app_credentials">
-            <column name="fcm_registration_type" value="AUTO"/>
-            <where>fcm_registration_type = 'REGISTRATION_TOKEN'</where>
-        </update>
-    </changeSet>
-
 </databaseChangeLog>
