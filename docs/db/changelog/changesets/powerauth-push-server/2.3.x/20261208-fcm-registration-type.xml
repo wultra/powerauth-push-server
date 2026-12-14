@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.9.xsd">
+
+    <changeSet id="1" logicalFilePath="powerauth-push-server/2.3.x/20261208-fcm-registration-type.xml" author="Lubos Racansky">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="push_app_credentials" columnName="fcm_registration_type"/>
+            </not>
+        </preConditions>
+        <comment>Add column fcm_registration_type to push_app_credentials table</comment>
+        <addColumn tableName="push_app_credentials">
+            <column name="fcm_registration_type" type="varchar(32)" defaultValue="REGISTRATION_TOKEN">
+                <constraints nullable="false" />
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

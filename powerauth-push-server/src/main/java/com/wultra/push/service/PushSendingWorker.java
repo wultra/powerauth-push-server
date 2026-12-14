@@ -61,7 +61,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
 
 
 /**
@@ -79,11 +78,6 @@ public class PushSendingWorker {
 
     // Expected response String from FCM
     private static final String FCM_RESPONSE_VALID_REGEXP       = "projects/.+/messages/.+";
-
-    /**
-     * Format of a Firebase Installation ID: 22 Base64URL characters, the first four bits being {@code 0111}.
-     */
-    private static final Pattern FID_PATTERN = Pattern.compile("^[cdef][A-Za-z0-9_-]{21}$");
 
     // Error codes reported in the send result when the push provider does not return its own code
     private static final String ERROR_INVALID_RESPONSE          = "INVALID_RESPONSE";
@@ -262,14 +256,8 @@ public class PushSendingWorker {
     }
 
     /**
-     * Set the FCM message target field according to the application registration type.
-     * <p>
-     * In the {@link FcmRegistrationType#AUTO} mode, the target field is selected by the format of the push token.
-     * Google recommends treating FCM identifiers as opaque. We decided to use the format heuristic anyway,
-     * because it lets old (registration token) and new (FID) mobile application versions run side by side
-     * without a manual switch in production, which is prone to errors.
-     * A misclassification is harmless: the deprecated {@code token} field also accepts FIDs during the transition period.
-     * Revisit this heuristic when FCM removes the {@code token} field.
+     * Sets the FCM message target field according to the application registration type.
+     * The {@code token} field accepts both registration tokens and FIDs during the FCM transition period.
      *
      * @param messageBuilder FCM message builder.
      * @param registrationType Strategy for selecting the FCM message target.
@@ -277,17 +265,11 @@ public class PushSendingWorker {
      * @see <a href="https://firebase.google.com/docs/cloud-messaging/migrate/tokens-to-fids">Migrate from registration tokens to FIDs</a>
      * @see <a href="https://firebase.google.com/docs/reference/fcm/rest/v1/projects.messages#Message">FCM Message</a>
      */
-    // setToken is deprecated by firebase-admin in favor of setFid, but it is still required for registration tokens of old mobile application versions
+    // setToken is deprecated, but supports mixed registration tokens and FIDs during migration.
     @SuppressWarnings("deprecation")
     private static void setFcmTarget(final Message.Builder messageBuilder, final FcmRegistrationType registrationType, final String pushToken) {
         switch (registrationType) {
-            case AUTO -> {
-                if (FID_PATTERN.matcher(pushToken).matches()) {
-                    messageBuilder.setFid(pushToken);
-                } else {
-                    messageBuilder.setToken(pushToken);
-                }
-            }
+            case REGISTRATION_TOKEN -> messageBuilder.setToken(pushToken);
             case FID -> messageBuilder.setFid(pushToken);
         }
     }

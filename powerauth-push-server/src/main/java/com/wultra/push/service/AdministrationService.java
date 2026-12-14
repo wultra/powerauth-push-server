@@ -229,7 +229,7 @@ public class AdministrationService {
     /**
      * Update FCM application credentials.
      * <p>
-     * When the registration type is not specified, {@link FcmRegistrationType#AUTO} is used.
+     * When the registration type is not specified, {@link FcmRegistrationType#REGISTRATION_TOKEN} is used.
      *
      * @param request Update FCM request.
      * @throws PushServerException Thrown when application credentials entity does not exist.
@@ -239,7 +239,7 @@ public class AdministrationService {
         final byte[] privateKeyBytes = Base64.getDecoder().decode(request.getPrivateKeyBase64());
         appCredentialsEntity.setFcmPrivateKey(privateKeyBytes);
         appCredentialsEntity.setFcmProjectId(request.getProjectId());
-        appCredentialsEntity.setFcmRegistrationType(Objects.requireNonNullElse(request.getRegistrationType(), FcmRegistrationType.AUTO));
+        appCredentialsEntity.setFcmRegistrationType(Objects.requireNonNullElse(request.getRegistrationType(), FcmRegistrationType.REGISTRATION_TOKEN));
         appCredentialsEntity.setTimestampLastUpdated(LocalDateTime.now());
         appCredentialsRepository.save(appCredentialsEntity);
         refreshCacheAfterCommit(appCredentialsEntity.getAppId());
@@ -260,7 +260,7 @@ public class AdministrationService {
     }
 
     /**
-     * Remove FCM application credentials. The registration type is reset to {@link FcmRegistrationType#AUTO}.
+     * Remove FCM application credentials. The registration type is reset to {@link FcmRegistrationType#REGISTRATION_TOKEN}.
      *
      * @param appId Application identifier.
      * @throws PushServerException Thrown when application credentials entity does not exist.
@@ -269,7 +269,7 @@ public class AdministrationService {
         final AppCredentialsEntity appCredentialsEntity = findAppCredentialsByAppId(appId);
         appCredentialsEntity.setFcmPrivateKey(null);
         appCredentialsEntity.setFcmProjectId(null);
-        appCredentialsEntity.setFcmRegistrationType(FcmRegistrationType.AUTO);
+        appCredentialsEntity.setFcmRegistrationType(FcmRegistrationType.REGISTRATION_TOKEN);
         appCredentialsEntity.setTimestampLastUpdated(LocalDateTime.now());
         appCredentialsRepository.save(appCredentialsEntity);
         refreshCacheAfterCommit(appCredentialsEntity.getAppId());

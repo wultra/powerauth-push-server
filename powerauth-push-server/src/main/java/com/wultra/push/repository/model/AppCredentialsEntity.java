@@ -165,8 +165,8 @@ public class AppCredentialsEntity implements Serializable {
      */
     @Enumerated(EnumType.STRING)
     @Column(name = "fcm_registration_type", nullable = false)
-    @ColumnDefault("'AUTO'")
-    private FcmRegistrationType fcmRegistrationType = FcmRegistrationType.AUTO;
+    @ColumnDefault("'REGISTRATION_TOKEN'")
+    private FcmRegistrationType fcmRegistrationType = FcmRegistrationType.REGISTRATION_TOKEN;
 
     /**
      * Project ID defined in Huawei AppGallery Connect.

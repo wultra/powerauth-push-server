@@ -25,11 +25,10 @@ package com.wultra.push.model.enumeration;
 public enum FcmRegistrationType {
 
     /**
-     * Detect the identifier type by its format. Identifiers looking like a FID are sent in the {@code fid} field,
-     * other identifiers in the {@code token} field. Allows old (registration token) and new (FID) mobile application
-     * versions to run side by side.
+     * Sends all identifiers in the {@code token} field, which accepts registration tokens and FIDs
+     * during the FCM transition period. This is the default.
      */
-    AUTO,
+    REGISTRATION_TOKEN,
 
     /**
      * Send all identifiers as Firebase Installation ID (FID) in the {@code fid} field of the FCM message.

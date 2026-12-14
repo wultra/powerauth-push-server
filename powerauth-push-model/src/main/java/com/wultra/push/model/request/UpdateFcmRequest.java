@@ -55,9 +55,9 @@ public class UpdateFcmRequest {
     private String privateKeyBase64;
 
     /**
-     * Strategy for selecting the FCM message target. When {@code null}, {@link FcmRegistrationType#AUTO} is used.
+     * Strategy for selecting the FCM message target. When {@code null}, {@link FcmRegistrationType#REGISTRATION_TOKEN} is used.
      */
-    @Schema(description = "Strategy for selecting the FCM message target. AUTO detects FID by format and sends other identifiers as registration tokens, FID sends all identifiers as FID. When not specified, AUTO is used.")
+    @Schema(description = "Strategy for selecting the FCM message target. REGISTRATION_TOKEN sends all identifiers in token, FID sends all identifiers in fid. When not specified, REGISTRATION_TOKEN is used.")
     private FcmRegistrationType registrationType;
 
 }
