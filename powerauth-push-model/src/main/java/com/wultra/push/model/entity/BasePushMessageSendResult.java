@@ -17,6 +17,7 @@
 package com.wultra.push.model.entity;
 
 import com.wultra.push.model.enumeration.Mode;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.ToString;
 
 /**
@@ -25,6 +26,7 @@ import lombok.ToString;
  * @author Petr Dvorak, petr@wultra.com
  */
 @ToString
+@Schema(description = "Result of sending push messages. Only mode is present for the asynchronous mode, the full result is returned for the synchronous mode.", oneOf = PushMessageSendResult.class)
 public class BasePushMessageSendResult {
 
     private final Mode mode;

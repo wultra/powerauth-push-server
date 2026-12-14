@@ -36,6 +36,8 @@ import com.wultra.push.service.hms.HmsSendResponse;
 import org.springframework.http.ResponseEntity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -184,6 +186,30 @@ class PushSendingWorkerTest {
         final PushNotificationFuture<SimpleApnsPushNotification, PushNotificationResponse<SimpleApnsPushNotification>> future = new PushNotificationFuture<>(null);
         future.complete(apnsResponse);
         doReturn(future).when(apnsClient).sendNotification(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "PERMISSION_DENIED, FAILED",
+            "UNAUTHENTICATED, FAILED",
+            "INTERNAL, PENDING",
+            "UNAVAILABLE, PENDING",
+            "RESOURCE_EXHAUSTED, PENDING"
+    })
+    void testSendMessageToFcmErrorWithoutFcmDetails(final String status, final PushSendingCallback.Result expected) throws FcmMissingTokenException {
+        final RestClientException exception = new RestClientException("Simulated " + status + " error");
+        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.REGISTRATION_TOKEN);
+        when(fcmModelConverter.convertExceptionToErrorCode(exception)).thenReturn(MessagingErrorCode.INTERNAL);
+        when(fcmModelConverter.convertExceptionToErrorName(exception)).thenReturn(status);
+        doAnswer(invocation -> {
+            final Consumer<Throwable> onError = invocation.getArgument(3);
+            onError.accept(exception);
+            return null;
+        }).when(fcmClient).exchange(any(), anyBoolean(), any(), any());
+
+        tested.sendMessageToFcm(fcmClient, new PushMessageBody(), new PushMessageAttributes(), Priority.HIGH, "dummyToken", callback);
+
+        verify(callback).didFinishSendingMessage(expected, status);
     }
 
     @Test

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed FCM errors without FCM specific details (e.g. `PERMISSION_DENIED`) being counted as `pending` in the send response, and described the send response (`messages`, `devices`) in the OpenAPI schema [(#1214)](https://github.com/wultra/powerauth-push-server/issues/1214)
 - Fixed build time in `/actuator/info` showing `1980-02-01` when built with Maven 3.10 or newer [(#1188)](https://github.com/wultra/powerauth-push-server/issues/1188)
 - Fixed `PushServerClient` APNs, FCM and HMS credential removal failing with `404` due to encoded `appId` query parameter [(#1186)](https://github.com/wultra/powerauth-push-server/issues/1186)
 
