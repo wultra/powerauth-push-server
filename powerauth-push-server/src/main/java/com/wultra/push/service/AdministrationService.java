@@ -16,18 +16,17 @@
 package com.wultra.push.service;
 
 import com.github.benmanes.caffeine.cache.LoadingCache;
-import com.wultra.security.powerauth.client.v4.PowerAuthClient;
-import com.wultra.security.powerauth.client.model.entity.Application;
-import com.wultra.security.powerauth.client.model.error.PowerAuthClientException;
 import com.wultra.push.errorhandling.exceptions.PushServerException;
 import com.wultra.push.model.entity.PushServerApplication;
 import com.wultra.push.model.enumeration.ApnsEnvironment;
-import com.wultra.push.model.enumeration.FcmRegistrationType;
 import com.wultra.push.model.request.*;
 import com.wultra.push.model.validator.CreateApplicationRequestValidator;
 import com.wultra.push.repository.AppCredentialsRepository;
 import com.wultra.push.repository.model.AppCredentialsEntity;
 import com.wultra.push.service.http.HttpCustomizationService;
+import com.wultra.security.powerauth.client.model.entity.Application;
+import com.wultra.security.powerauth.client.model.error.PowerAuthClientException;
+import com.wultra.security.powerauth.client.v4.PowerAuthClient;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -172,7 +171,7 @@ public class AdministrationService {
         appCredentialsEntity.setApnsEnvironment(convert(request.getEnvironment()));
         appCredentialsEntity.setTimestampLastUpdated(LocalDateTime.now());
         appCredentialsRepository.save(appCredentialsEntity);
-        refreshCacheAfterCommit(appCredentialsEntity.getAppId());
+        evictCacheAfterCommit(appCredentialsEntity.getAppId());
         logger.info("The updateApns request succeeded, application credentials entity ID: {}", appCredentialsEntity.getId());
     }
 
@@ -205,7 +204,7 @@ public class AdministrationService {
         appCredentialsEntity.setApnsEnvironment(null);
         appCredentialsEntity.setTimestampLastUpdated(LocalDateTime.now());
         appCredentialsRepository.save(appCredentialsEntity);
-        refreshCacheAfterCommit(appCredentialsEntity.getAppId());
+        evictCacheAfterCommit(appCredentialsEntity.getAppId());
         logger.info("The removeApns request succeeded, application credentials entity ID: {}", appCredentialsEntity.getId());
     }
 
@@ -244,7 +243,7 @@ public class AdministrationService {
         }
         appCredentialsEntity.setTimestampLastUpdated(LocalDateTime.now());
         appCredentialsRepository.save(appCredentialsEntity);
-        refreshCacheAfterCommit(appCredentialsEntity.getAppId());
+        evictCacheAfterCommit(appCredentialsEntity.getAppId());
         logger.info("The updateFcm request succeeded, application credentials entity ID: {}", appCredentialsEntity.getId());
     }
 
@@ -273,7 +272,7 @@ public class AdministrationService {
         appCredentialsEntity.setFcmProjectId(null);
         appCredentialsEntity.setTimestampLastUpdated(LocalDateTime.now());
         appCredentialsRepository.save(appCredentialsEntity);
-        refreshCacheAfterCommit(appCredentialsEntity.getAppId());
+        evictCacheAfterCommit(appCredentialsEntity.getAppId());
         logger.info("The removeFcm request succeeded, application credentials entity ID: {}", appCredentialsEntity.getId());
     }
 
@@ -308,7 +307,7 @@ public class AdministrationService {
         appCredentialsEntity.setHmsClientSecret(request.getClientSecret());
         appCredentialsEntity.setTimestampLastUpdated(LocalDateTime.now());
         appCredentialsRepository.save(appCredentialsEntity);
-        refreshCacheAfterCommit(appCredentialsEntity.getAppId());
+        evictCacheAfterCommit(appCredentialsEntity.getAppId());
         logger.info("The updateHms request succeeded, application credentials entity ID: {}", appCredentialsEntity.getId());
     }
 
@@ -338,15 +337,18 @@ public class AdministrationService {
         appCredentialsEntity.setHmsClientId(null);
         appCredentialsEntity.setTimestampLastUpdated(LocalDateTime.now());
         appCredentialsRepository.save(appCredentialsEntity);
-        refreshCacheAfterCommit(appId);
+        evictCacheAfterCommit(appId);
         logger.info("The removeHms request succeeded, application credentials entity ID: {}", appCredentialsEntity.getId());
     }
 
-    private void refreshCacheAfterCommit(final String appId) {
+    /**
+     * Evict instead of refresh: a refresh requested while another one is in progress joins it and keeps its result, which can be outdated.
+     */
+    private void evictCacheAfterCommit(final String appId) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                appRelatedPushClientCache.refresh(appId);
+                appRelatedPushClientCache.invalidate(appId);
             }
         });
     }
