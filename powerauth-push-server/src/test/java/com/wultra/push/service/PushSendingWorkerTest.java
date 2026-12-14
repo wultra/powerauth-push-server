@@ -36,6 +36,8 @@ import com.wultra.push.service.hms.HmsSendResponse;
 import org.springframework.http.ResponseEntity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -92,7 +94,7 @@ class PushSendingWorkerTest {
     void testSendMessageToFcmError() throws FcmMissingTokenException {
         final RestClientException simulatedException = new RestClientException("Simulated INVALID_ARGUMENT error");
         when(pushServiceConfiguration.isFcmDataNotificationOnly()).thenReturn(false);
-        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.REGISTRATION_TOKEN);
+        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.AUTO);
         when(fcmModelConverter.convertExceptionToErrorCode(simulatedException)).thenReturn(MessagingErrorCode.INVALID_ARGUMENT);
         when(fcmModelConverter.convertExceptionToErrorName(simulatedException)).thenReturn("INVALID_ARGUMENT");
         doAnswer(invocation -> {
@@ -109,7 +111,7 @@ class PushSendingWorkerTest {
     void testSendMessageToFcmSuccessReportsProviderMessageId() throws FcmMissingTokenException {
         final FcmSuccessResponse response = new FcmSuccessResponse();
         response.setName("projects/p/messages/1");
-        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.REGISTRATION_TOKEN);
+        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.AUTO);
         doAnswer(invocation -> {
             final Consumer<ResponseEntity<FcmSuccessResponse>> onSuccess = invocation.getArgument(2);
             onSuccess.accept(ResponseEntity.ok(response));
@@ -125,7 +127,7 @@ class PushSendingWorkerTest {
     void testSendMessageToFcmInvalidResponseFormatReportsProviderMessageId() throws FcmMissingTokenException {
         final FcmSuccessResponse response = new FcmSuccessResponse();
         response.setName("invalid");
-        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.REGISTRATION_TOKEN);
+        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.AUTO);
         doAnswer(invocation -> {
             final Consumer<ResponseEntity<FcmSuccessResponse>> onSuccess = invocation.getArgument(2);
             onSuccess.accept(ResponseEntity.ok(response));
@@ -204,23 +206,43 @@ class PushSendingWorkerTest {
         verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, "UNREGISTERED");
     }
 
-    @Test
-    void testSendMessageToFcmRegistrationTokenTarget() throws Exception {
-        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.REGISTRATION_TOKEN);
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "dummyToken",
+            "fKs8a1Qs-0abcdefghij12:APA91bHun4MxP5egoKMwt2KZFBaFUH-1RYqx",
+            "aKs8a1Qs-0abcdefghij12",
+            "fKs8a1Qs-0abcdefghij1",
+            "fKs8a1Qs-0abcdefghij123",
+            "fKs8a1Qs+0abcdefghij12"
+    })
+    void testSendMessageToFcmAutoRegistrationTokenTarget(final String pushToken) throws Exception {
+        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.AUTO);
 
-        final JsonNode message = sendAndCaptureMessage("dummyToken");
+        final JsonNode message = sendAndCaptureMessage(pushToken);
 
-        assertEquals("dummyToken", message.path("token").asString());
+        assertEquals(pushToken, message.path("token").asString());
         assertFalse(message.has("fid"));
     }
 
-    @Test
-    void testSendMessageToFcmFidTarget() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"cKs8a1Qs-0abcdefghij12", "dKs8a1Qs_0abcdefghij12", "eAAAAAAAAAAAAAAAAAAAAA", "fKs8a1Qs-0abcdefghij12"})
+    void testSendMessageToFcmAutoFidTarget(final String pushToken) throws Exception {
+        when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.AUTO);
+
+        final JsonNode message = sendAndCaptureMessage(pushToken);
+
+        assertEquals(pushToken, message.path("fid").asString());
+        assertFalse(message.has("token"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"dummyToken", "fKs8a1Qs-0abcdefghij12"})
+    void testSendMessageToFcmFidTarget(final String pushToken) throws Exception {
         when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.FID);
 
-        final JsonNode message = sendAndCaptureMessage("dummyFid");
+        final JsonNode message = sendAndCaptureMessage(pushToken);
 
-        assertEquals("dummyFid", message.path("fid").asString());
+        assertEquals(pushToken, message.path("fid").asString());
         assertFalse(message.has("token"));
     }
 

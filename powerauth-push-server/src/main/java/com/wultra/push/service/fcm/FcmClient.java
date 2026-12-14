@@ -71,7 +71,7 @@ public class FcmClient {
     private GoogleCredentials googleCredentials;
 
     /**
-     * Type of FCM device identifier determining the message target field.
+     * Strategy for selecting the FCM message target.
      */
     @Getter
     private final FcmRegistrationType registrationType;
@@ -95,7 +95,7 @@ public class FcmClient {
      * Constructor with FCM specific attributes.
      * @param projectId FCM Project ID.
      * @param privateKey FCM Private Key.
-     * @param registrationType Type of FCM device identifier.
+     * @param registrationType Strategy for selecting the FCM message target.
      * @param pushServiceConfiguration Push service configuration.
      * @param fcmConverter FCM model converter helper.
      */

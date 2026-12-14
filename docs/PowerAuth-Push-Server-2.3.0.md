@@ -16,9 +16,9 @@ If you prefer to make manual DB schema changes, please use the following SQL scr
 ### FCM Registration Type
 
 To support Firebase Installation IDs (FID), the column `fcm_registration_type` has been added into the table `push_app_credentials`.
-Existing applications are set to `REGISTRATION_TOKEN`, so the behavior does not change.
-
-Switching an application to `FID` requires a coordinated cutover with the mobile application, see [FCM Registration Type](./Push-Server-Administration.md#fcm-registration-type).
+Existing applications are set to `AUTO`: device identifiers in the format of a Firebase Installation ID are sent as FIDs, all others as FCM registration tokens.
+Existing registrations keep working, and new mobile application versions may register FIDs alongside old versions registering FCM registration tokens, with no switch in production.
+See [Migrating an Application to FID](./Push-Server-Administration.md#migrating-an-application-to-fid).
 
 
 ### Push Message External ID
@@ -28,8 +28,8 @@ The column `external_message_id` and the index `push_message_external_message_id
 
 ## API Changes
 
-The request of `POST` / `PUT` `/admin/app/fcm` contains a new optional property `registrationType` with values `REGISTRATION_TOKEN` or `FID`.
-When it is omitted, the current setting is preserved.
+The request of `POST` / `PUT` `/admin/app/fcm` contains a new optional property `registrationType` with values `AUTO` or `FID`.
+When it is omitted, `AUTO` is used.
 
 The response of `POST /admin/app/detail` contains a new property `fcmRegistrationType` when `includeFcm` is requested.
 

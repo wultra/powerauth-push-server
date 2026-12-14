@@ -1312,7 +1312,7 @@ Get detail of an application.
     "apnsKeyId": "KEYID123456",
     "apnsTeamId": "TEAMID123456",
     "fcmProjectId": "PROJECTID123",
-    "fcmRegistrationType": "REGISTRATION_TOKEN",
+    "fcmRegistrationType": "AUTO",
     "hmsProjectId": "HMS123"
   }
 }
@@ -1553,11 +1553,11 @@ Update an FCM configuration.
 - `appId` - Application identifier.
 - `projectId` - Firebase project ID.
 - `privateKeyBase64` - Base64 encoded Firebase service account private key.
-- `registrationType` - Type of FCM device identifier used by all devices of the application, optional:
-  - `REGISTRATION_TOKEN` - classic FCM registration token, sent in the `token` field of the FCM message.
-  - `FID` - Firebase Installation ID, sent in the `fid` field of the FCM message.
+- `registrationType` - How FCM device identifiers of the application are sent, optional:
+  - `AUTO` - the identifier is sent in the `fid` field of the FCM message when it has the format of a Firebase Installation ID (FID), otherwise in the `token` field. Registration tokens and FIDs can be mixed within one application.
+  - `FID` - all identifiers are sent as Firebase Installation IDs in the `fid` field of the FCM message.
 
-  When the value is not specified, the current setting is preserved. A new FCM configuration defaults to `REGISTRATION_TOKEN`. Removing the FCM configuration preserves the value. Mixing both types within one application is not supported. See [FCM Registration Type](./Push-Server-Administration.md#fcm-registration-type) before switching.
+  When the value is not specified, `AUTO` is used. Removing the FCM configuration resets the value to `AUTO`. See [FCM Registration Type](./Push-Server-Administration.md#fcm-registration-type).
 
 #### Response 200
 

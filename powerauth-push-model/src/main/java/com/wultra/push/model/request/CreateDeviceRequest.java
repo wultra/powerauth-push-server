@@ -44,10 +44,10 @@ public class CreateDeviceRequest {
 
     /**
      * The push token is the value received from APNS, FCM, or HMS services without any modification.
-     * For FCM, it is either a registration token or a Firebase Installation ID (FID), according to the application FCM registration type.
+     * For FCM, it is either a registration token or a Firebase Installation ID (FID).
      */
     @NotBlank
-    @Schema(description = "The push token is the value received from APNS, FCM, or HMS services without any modification. For FCM, it is either a registration token or a Firebase Installation ID (FID), according to the application FCM registration type.")
+    @Schema(description = "The push token is the value received from APNS, FCM, or HMS services without any modification. For FCM, it is either a registration token or a Firebase Installation ID (FID).")
     private String token;
 
     @NotNull

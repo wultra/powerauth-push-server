@@ -518,8 +518,8 @@ class PushServerTests {
         credentials.setFcmPrivateKey(new byte[128]);
         appCredentialsRepository.save(credentials);
 
-        assertEquals(FcmRegistrationType.REGISTRATION_TOKEN, fetchFcmRegistrationType(appId));
-        assertEquals(FcmRegistrationType.REGISTRATION_TOKEN, appRelatedPushClientCache.get(appId).getFcmClient().getRegistrationType());
+        assertEquals(FcmRegistrationType.AUTO, fetchFcmRegistrationType(appId));
+        assertEquals(FcmRegistrationType.AUTO, appRelatedPushClientCache.get(appId).getFcmClient().getRegistrationType());
 
         assertEquals("OK", pushServerClient.updateFcm(createUpdateFcmRequest(appId, FcmRegistrationType.FID)).getStatus());
         assertEquals(FcmRegistrationType.FID, fetchFcmRegistrationType(appId));
@@ -527,13 +527,15 @@ class PushServerTests {
         assertEquals(FcmRegistrationType.FID, appRelatedPushClientCache.get(appId).getFcmClient().getRegistrationType());
 
         assertEquals("OK", pushServerClient.updateFcm(createUpdateFcmRequest(appId, null)).getStatus());
-        assertEquals(FcmRegistrationType.FID, fetchFcmRegistrationType(appId), "Missing registration type must preserve the current setting");
+        assertEquals(FcmRegistrationType.AUTO, fetchFcmRegistrationType(appId), "Missing registration type must mean AUTO");
 
+        assertEquals("OK", pushServerClient.updateFcm(createUpdateFcmRequest(appId, FcmRegistrationType.FID)).getStatus());
         assertEquals("OK", pushServerClient.updateAndroid(appId, "test-project", new byte[128]).getStatus());
-        assertEquals(FcmRegistrationType.FID, fetchFcmRegistrationType(appId), "Deprecated endpoint must preserve the current setting");
+        assertEquals(FcmRegistrationType.AUTO, fetchFcmRegistrationType(appId), "Deprecated endpoint must set AUTO");
 
+        assertEquals("OK", pushServerClient.updateFcm(createUpdateFcmRequest(appId, FcmRegistrationType.FID)).getStatus());
         assertEquals("OK", pushServerClient.removeFcm(appId).getStatus());
-        assertEquals(FcmRegistrationType.FID, appCredentialsRepository.findFirstByAppId(appId).orElseThrow().getFcmRegistrationType(), "Removing credentials must preserve the registration type");
+        assertEquals(FcmRegistrationType.AUTO, appCredentialsRepository.findFirstByAppId(appId).orElseThrow().getFcmRegistrationType(), "Removing credentials must reset the registration type to AUTO");
     }
 
     @Test
@@ -567,7 +569,7 @@ class PushServerTests {
         final ResponseEntity<String> response = restTemplate.exchange("http://localhost:" + port + "/admin/app/fcm", HttpMethod.PUT, new HttpEntity<>(body, headers), String.class);
 
         assertFalse(response.getStatusCode().is2xxSuccessful());
-        assertEquals(FcmRegistrationType.REGISTRATION_TOKEN, appCredentialsRepository.findFirstByAppId(appId).orElseThrow().getFcmRegistrationType());
+        assertEquals(FcmRegistrationType.AUTO, appCredentialsRepository.findFirstByAppId(appId).orElseThrow().getFcmRegistrationType());
     }
 
     @Test
@@ -588,7 +590,7 @@ class PushServerTests {
             assertEquals(1, devices.size());
             pushDeviceRepository.deleteAll(devices);
         } finally {
-            pushServerClient.updateFcm(createUpdateFcmRequest(appId, FcmRegistrationType.REGISTRATION_TOKEN));
+            pushServerClient.updateFcm(createUpdateFcmRequest(appId, FcmRegistrationType.AUTO));
         }
     }
 

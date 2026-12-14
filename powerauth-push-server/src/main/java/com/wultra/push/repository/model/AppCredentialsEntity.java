@@ -161,12 +161,12 @@ public class AppCredentialsEntity implements Serializable {
     private String fcmProjectId;
 
     /**
-     * Type of FCM device identifier used by all devices of the application.
+     * Strategy for selecting the FCM message target.
      */
     @Enumerated(EnumType.STRING)
     @Column(name = "fcm_registration_type", nullable = false)
-    @ColumnDefault("'REGISTRATION_TOKEN'")
-    private FcmRegistrationType fcmRegistrationType = FcmRegistrationType.REGISTRATION_TOKEN;
+    @ColumnDefault("'AUTO'")
+    private FcmRegistrationType fcmRegistrationType = FcmRegistrationType.AUTO;
 
     /**
      * Project ID defined in Huawei AppGallery Connect.

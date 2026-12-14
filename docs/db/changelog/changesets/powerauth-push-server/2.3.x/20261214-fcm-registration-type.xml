@@ -3,7 +3,7 @@
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.9.xsd">
 
-    <changeSet id="1" logicalFilePath="powerauth-push-server/2.3.x/20261208-fcm-registration-type.xml" author="Lubos Racansky">
+    <changeSet id="1" logicalFilePath="powerauth-push-server/2.3.x/20261214-fcm-registration-type.xml" author="Lubos Racansky">
         <preConditions onFail="MARK_RAN">
             <not>
                 <columnExists tableName="push_app_credentials" columnName="fcm_registration_type"/>
@@ -11,10 +11,18 @@
         </preConditions>
         <comment>Add column fcm_registration_type to push_app_credentials table</comment>
         <addColumn tableName="push_app_credentials">
-            <column name="fcm_registration_type" type="varchar(32)" defaultValue="REGISTRATION_TOKEN">
+            <column name="fcm_registration_type" type="varchar(32)" defaultValue="AUTO">
                 <constraints nullable="false" />
             </column>
         </addColumn>
+    </changeSet>
+
+    <changeSet id="2" logicalFilePath="powerauth-push-server/2.3.x/20261214-fcm-registration-type.xml" author="Lubos Racansky">
+        <comment>Convert legacy fcm_registration_type value REGISTRATION_TOKEN to AUTO</comment>
+        <update tableName="push_app_credentials">
+            <column name="fcm_registration_type" value="AUTO"/>
+            <where>fcm_registration_type = 'REGISTRATION_TOKEN'</where>
+        </update>
     </changeSet>
 
 </databaseChangeLog>

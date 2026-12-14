@@ -16,22 +16,24 @@
 package com.wultra.push.model.enumeration;
 
 /**
- * Type of FCM device identifier used by all devices of an application.
+ * Strategy for selecting the target field of FCM messages, configured per application.
  * <p>
- * The type is configured per application and determines the target field of FCM messages.
- * Mixing both types within a single application is not supported.
+ * Device registrations store an opaque FCM identifier, either a classic registration token or a Firebase Installation ID (FID).
  *
  * @author Lubos Racansky, lubos.racansky@wultra.com
  */
 public enum FcmRegistrationType {
 
     /**
-     * Classic FCM registration token, sent in the {@code token} field of the FCM message.
+     * Detect the identifier type by its format. Identifiers looking like a FID are sent in the {@code fid} field,
+     * other identifiers in the {@code token} field. Allows old (registration token) and new (FID) mobile application
+     * versions to run side by side.
      */
-    REGISTRATION_TOKEN,
+    AUTO,
 
     /**
-     * Firebase Installation ID (FID), sent in the {@code fid} field of the FCM message.
+     * Send all identifiers as Firebase Installation ID (FID) in the {@code fid} field of the FCM message.
+     * Classic registration tokens are rejected by FCM and their registrations are deleted.
      */
     FID
 

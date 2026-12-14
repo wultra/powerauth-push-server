@@ -229,7 +229,7 @@ public class AdministrationService {
     /**
      * Update FCM application credentials.
      * <p>
-     * When the registration type is not specified, the current application setting is preserved.
+     * When the registration type is not specified, {@link FcmRegistrationType#AUTO} is used.
      *
      * @param request Update FCM request.
      * @throws PushServerException Thrown when application credentials entity does not exist.
@@ -239,9 +239,7 @@ public class AdministrationService {
         final byte[] privateKeyBytes = Base64.getDecoder().decode(request.getPrivateKeyBase64());
         appCredentialsEntity.setFcmPrivateKey(privateKeyBytes);
         appCredentialsEntity.setFcmProjectId(request.getProjectId());
-        if (request.getRegistrationType() != null) {
-            appCredentialsEntity.setFcmRegistrationType(request.getRegistrationType());
-        }
+        appCredentialsEntity.setFcmRegistrationType(Objects.requireNonNullElse(request.getRegistrationType(), FcmRegistrationType.AUTO));
         appCredentialsEntity.setTimestampLastUpdated(LocalDateTime.now());
         appCredentialsRepository.save(appCredentialsEntity);
         refreshCacheAfterCommit(appCredentialsEntity.getAppId());
@@ -262,7 +260,7 @@ public class AdministrationService {
     }
 
     /**
-     * Remove FCM application credentials. The registration type is preserved because the device registrations are kept.
+     * Remove FCM application credentials. The registration type is reset to {@link FcmRegistrationType#AUTO}.
      *
      * @param appId Application identifier.
      * @throws PushServerException Thrown when application credentials entity does not exist.
@@ -271,6 +269,7 @@ public class AdministrationService {
         final AppCredentialsEntity appCredentialsEntity = findAppCredentialsByAppId(appId);
         appCredentialsEntity.setFcmPrivateKey(null);
         appCredentialsEntity.setFcmProjectId(null);
+        appCredentialsEntity.setFcmRegistrationType(FcmRegistrationType.AUTO);
         appCredentialsEntity.setTimestampLastUpdated(LocalDateTime.now());
         appCredentialsRepository.save(appCredentialsEntity);
         refreshCacheAfterCommit(appCredentialsEntity.getAppId());
