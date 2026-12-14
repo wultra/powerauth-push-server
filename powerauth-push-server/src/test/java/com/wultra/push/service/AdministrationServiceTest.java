@@ -36,6 +36,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -126,7 +127,7 @@ class AdministrationServiceTest {
         cache.get(APP_ID);
 
         // the refresh triggered by the first update reads the intermediate state and is still running
-        cache.refresh(APP_ID);
+        final CompletableFuture<AppRelatedPushClient> refresh = cache.refresh(APP_ID);
         assertTrue(reloadStarted.await(5, TimeUnit.SECONDS));
 
         storedState.set("apns+fcm");
@@ -134,6 +135,7 @@ class AdministrationServiceTest {
         service.updateFcmAppCredentials(fcmRequest());
         TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
         reloadMayFinish.countDown();
+        refresh.get(5, TimeUnit.SECONDS);
 
         assertEquals("apns+fcm", cache.get(APP_ID).getAppCredentials().getFcmProjectId());
     }
