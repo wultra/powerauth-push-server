@@ -172,6 +172,6 @@ ALTER TABLE push_message ADD external_message_id VARCHAR(256);
 -- Add index on external_message_id column of push_message table
 CREATE INDEX push_message_external_message_id_idx ON push_message (external_message_id);
 
--- Changeset powerauth-push-server/2.3.x/20261214-fcm-registration-type.xml::1::Lubos Racansky
+-- Changeset powerauth-push-server/2.3.x/20261214-fcm-registration-type.xml::2::Lubos Racansky
 -- Add column fcm_registration_type to push_app_credentials table
 ALTER TABLE push_app_credentials ADD fcm_registration_type VARCHAR(32) DEFAULT 'AUTO' NOT NULL;

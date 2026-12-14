@@ -162,8 +162,15 @@ When the `registrationType` is omitted in the update request, `AUTO` is used.
     }'
     ```
     Remaining registration tokens are then rejected by FCM and deleted.
-    Push clients are cached; other Push Server nodes apply the change after `powerauth.push.service.clients.cache.refreshAfterWrite` elapses and the next message is sent.
-    Switching back to `AUTO` is possible at any time.
+
+    <!-- begin box warning -->
+    For a switch in either direction (`AUTO` to `FID` or `FID` to `AUTO`), pause push messages and campaigns for the application and wait for all in-flight sends, including asynchronous ones, to finish before updating the configuration.
+    After the update, restart every Push Server node, e.g. by a rolling restart, before resuming sends.
+    Push clients are cached and only the node handling the update refreshes its cache immediately.
+    Other nodes refresh asynchronously and lazily: after `powerauth.push.service.clients.cache.refreshAfterWrite` elapses, the first access can still use the old client while triggering a reload.
+    Waiting for the refresh interval is therefore not sufficient.
+    In particular, do not resume registration-token traffic after switching back to `AUTO` until every node has restarted: a stale `FID` client can reject valid registration tokens and cause their registrations to be deleted.
+    <!-- end -->
 5. Follow the Firebase announcements about the deprecation of the `token` field of the FCM HTTP v1 API.
 
 ### Remove FCM Configuration
