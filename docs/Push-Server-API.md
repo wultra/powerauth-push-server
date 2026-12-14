@@ -476,8 +476,9 @@ Send a single push message to given user via provided application, optionally to
         - When the message `status` is `failed`, the message `error` summarizes the failure. If the message was attempted on any device, it is the `error` of the first device in `devices`, the errors of all devices are available in `devices`. If the user has no device, it is `NO_DEVICE` and `devices` is empty.
         - The `apns`, `fcm` and `hms` counters count attempts per device and do not match `messages` one to one. Use `messages` and `devices` for the exact outcome.
             - The following error codes do not increment any provider counter: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`.
-            - An APNs request that did not complete (`REQUEST_FAILED`) and the FCM errors `UNAVAILABLE`, `INTERNAL` and `QUOTA_EXCEEDED` increment `pending`. The device result is still `failed`; the message result is `failed` only if no device accepted the message.
+            - An APNs request that did not complete (`REQUEST_FAILED`) and the transient FCM errors `UNAVAILABLE`, `INTERNAL`, `QUOTA_EXCEEDED`, `RESOURCE_EXHAUSTED` and `DEADLINE_EXCEEDED` increment `pending`. Other FCM errors, such as `PERMISSION_DENIED` or `UNAUTHENTICATED`, increment `failed`. The device result is still `failed`; the message result is `failed` only if no device accepted the message.
             - All other failures increment `failed`, including `APNS_ENVIRONMENT_MISMATCH`, the local FCM `MISSING_TOKEN` and failed HMS requests (e.g. a network failure).
+            - Errors are evaluated in this order: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_ENVIRONMENT_MISMATCH` (APNs devices only), the not configured errors and then the errors of the provider. For example, an APNs device registered for the `development` environment on a server in the production mode reports `APNS_ENVIRONMENT_MISMATCH` even when APNs is not configured for the application.
 <!-- end -->
 
 <!-- begin api POST /push/message/batch/send  -->
@@ -652,8 +653,9 @@ Sends a message batch - each item in the batch represents a message to given use
       - When the message `status` is `failed`, the message `error` summarizes the failure. If the message was attempted on any device, it is the `error` of the first device in `devices`, the errors of all devices are available in `devices`. If the user has no device, it is `NO_DEVICE` and `devices` is empty.
       - The `apns`, `fcm` and `hms` counters count attempts per device and do not match `messages` one to one. Use `messages` and `devices` for the exact outcome.
           - The following error codes do not increment any provider counter: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_NOT_CONFIGURED`, `FCM_NOT_CONFIGURED`, `HMS_NOT_CONFIGURED` and `MESSAGE_PREPARATION_FAILED`.
-          - An APNs request that did not complete (`REQUEST_FAILED`) and the FCM errors `UNAVAILABLE`, `INTERNAL` and `QUOTA_EXCEEDED` increment `pending`. The device result is still `failed`; the message result is `failed` only if no device accepted the message.
+          - An APNs request that did not complete (`REQUEST_FAILED`) and the transient FCM errors `UNAVAILABLE`, `INTERNAL`, `QUOTA_EXCEEDED`, `RESOURCE_EXHAUSTED` and `DEADLINE_EXCEEDED` increment `pending`. Other FCM errors, such as `PERMISSION_DENIED` or `UNAUTHENTICATED`, increment `failed`. The device result is still `failed`; the message result is `failed` only if no device accepted the message.
           - All other failures increment `failed`, including `APNS_ENVIRONMENT_MISMATCH`, the local FCM `MISSING_TOKEN` and failed HMS requests (e.g. a network failure).
+          - Errors are evaluated in this order: `NO_DEVICE`, `DEVICE_INACTIVE`, `APNS_ENVIRONMENT_MISMATCH` (APNs devices only), the not configured errors and then the errors of the provider. For example, an APNs device registered for the `development` environment on a server in the production mode reports `APNS_ENVIRONMENT_MISMATCH` even when APNs is not configured for the application.
 <!-- end -->
 
 ## Campaign
