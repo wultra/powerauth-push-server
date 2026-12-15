@@ -136,7 +136,7 @@ During the [FCM transition period](https://firebase.google.com/docs/cloud-messag
 The default `REGISTRATION_TOKEN` mode therefore allows old and new mobile application versions to run side by side, without inspecting the identifier format or switching the server configuration during the mobile rollout.
 Use the `FID` mode only when all supported versions of the application register FIDs.
 
-When the `registrationType` is omitted in the update request, `REGISTRATION_TOKEN` is used.
+When the `registrationType` is omitted in the update request, the current setting is preserved.
 
 #### Migrating an Application to FID
 
@@ -183,7 +183,7 @@ curl --request DELETE \
 
 Set the `appId` value for the Push Server application ID you want to delete.
 
-Removing the FCM configuration resets the FCM registration type to `REGISTRATION_TOKEN`.
+Removing the FCM configuration preserves the FCM registration type, because the device registrations are kept.
 
 ### Update HMS Configuration
 

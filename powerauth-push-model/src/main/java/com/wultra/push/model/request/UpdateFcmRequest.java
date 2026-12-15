@@ -55,9 +55,9 @@ public class UpdateFcmRequest {
     private String privateKeyBase64;
 
     /**
-     * Strategy for selecting the FCM message target. When {@code null}, {@link FcmRegistrationType#REGISTRATION_TOKEN} is used.
+     * Type of FCM device identifier. When {@code null}, the current application setting is preserved.
      */
-    @Schema(description = "Strategy for selecting the FCM message target. REGISTRATION_TOKEN sends all identifiers in token, FID sends all identifiers in fid. When not specified, REGISTRATION_TOKEN is used.")
+    @Schema(description = "Type of FCM device identifier used by all devices of the application. When not specified, the current setting is preserved; new FCM configuration defaults to REGISTRATION_TOKEN.")
     private FcmRegistrationType registrationType;
 
 }

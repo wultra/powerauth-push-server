@@ -1559,7 +1559,7 @@ Update an FCM configuration.
   - `REGISTRATION_TOKEN` - all identifiers are sent in the legacy `token` field, without format detection. During the FCM transition period, the field accepts both registration tokens and FIDs, which can be mixed within one application.
   - `FID` - all identifiers are sent as Firebase Installation IDs in the `fid` field of the FCM message.
 
-  When the value is not specified, `REGISTRATION_TOKEN` is used. Removing the FCM configuration resets the value to `REGISTRATION_TOKEN`. See [FCM Registration Type](./Push-Server-Administration.md#fcm-registration-type).
+  When the value is not specified, the current setting is preserved. A new FCM configuration defaults to `REGISTRATION_TOKEN`. Removing the FCM configuration preserves the value. See [FCM Registration Type](./Push-Server-Administration.md#fcm-registration-type).
 
 #### Response 200
 
@@ -1573,8 +1573,7 @@ Update an FCM configuration.
 <!-- begin api PUT /admin/app/android/update -->
 ### Update Android Configuration
 
-Update an Android configuration (deprecated). This endpoint does not accept `registrationType` and always sets it to `REGISTRATION_TOKEN`, even if the application was configured to use `FID`.
-To rotate credentials without switching away from `FID`, use [Update FCM Configuration](#update-fcm-configuration) and explicitly set `"registrationType": "FID"`.
+Update an Android configuration (deprecated). The FCM registration type is preserved.
 
 #### Request
 

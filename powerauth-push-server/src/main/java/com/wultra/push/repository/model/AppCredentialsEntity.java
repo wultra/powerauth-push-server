@@ -161,7 +161,7 @@ public class AppCredentialsEntity implements Serializable {
     private String fcmProjectId;
 
     /**
-     * Strategy for selecting the FCM message target.
+     * Type of FCM device identifier used by all devices of the application.
      */
     @Enumerated(EnumType.STRING)
     @Column(name = "fcm_registration_type", nullable = false)
