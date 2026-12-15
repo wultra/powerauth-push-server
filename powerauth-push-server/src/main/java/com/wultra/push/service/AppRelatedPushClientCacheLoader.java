@@ -49,7 +49,8 @@ public class AppRelatedPushClientCacheLoader implements CacheLoader<String, AppR
 
     /**
      * Smartly reload {@link AppRelatedPushClient}.
-     * Fetch {@link AppCredentialsEntity#getTimestampLastUpdated()} and reload only if the value differs from the value store in the cache.
+     * Fetch {@link AppCredentialsEntity#getTimestampLastUpdated()} and reload only if the value differs from the value store in the cache
+     * or if a client of a configured provider is missing in the cache.
      * <p>
      * {@inheritDoc}
      */
@@ -63,13 +64,24 @@ public class AppRelatedPushClientCacheLoader implements CacheLoader<String, AppR
 
         final LocalDateTime lastUpdatedInDb = credentials.getTimestampLastUpdated();
         final LocalDateTime lastUpdatedInCache = oldAppRelatedPushClient.getAppCredentials().getTimestampLastUpdated();
-        if (Objects.equals(lastUpdatedInCache, lastUpdatedInDb)) {
+        if (Objects.equals(lastUpdatedInCache, lastUpdatedInDb) && isComplete(oldAppRelatedPushClient)) {
             logger.debug("LastUpdated is same for app: {}", appId);
             return oldAppRelatedPushClient;
         }
 
-        logger.debug("LastUpdated differs for app: {}", appId);
+        logger.debug("LastUpdated differs or a client is missing for app: {}", appId);
         return createPushClient(credentials);
+    }
+
+    /**
+     * Check that a client exists for every configured provider. A client is missing when its initialization failed,
+     * e.g. due to a temporary network issue, and the initialization needs to be retried.
+     */
+    private static boolean isComplete(final AppRelatedPushClient pushClient) {
+        final AppCredentialsEntity credentials = pushClient.getAppCredentials();
+        return (credentials.getApnsPrivateKey() == null || pushClient.getApnsClientProduction() != null)
+                && (credentials.getFcmPrivateKey() == null || pushClient.getFcmClient() != null)
+                && (credentials.getHmsClientId() == null || pushClient.getHmsClient() != null);
     }
 
     @Override
@@ -83,30 +95,46 @@ public class AppRelatedPushClientCacheLoader implements CacheLoader<String, AppR
         return createPushClient(credentials);
     }
 
-    private AppRelatedPushClient createPushClient(final AppCredentialsEntity credentials) throws PushServerException {
+    /**
+     * Create the clients of all configured providers.
+     * <p>
+     * A provider that cannot be initialized (e.g. an invalid private key) is logged and left unset,
+     * so that it does not affect the other providers of the application.
+     */
+    private AppRelatedPushClient createPushClient(final AppCredentialsEntity credentials) {
         logger.info("Creating APNS, FCM, and HMS clients for app: {}", credentials.getAppId());
 
         final AppRelatedPushClient pushClient = new AppRelatedPushClient();
         pushClient.setAppCredentials(credentials);
 
         if (credentials.getApnsPrivateKey() != null) {
-            final ApnsClient apnsClientProduction = pushSendingWorker.prepareApnsClient(credentials, ApnsEnvironment.PRODUCTION);
-            pushClient.setApnsClientProduction(apnsClientProduction);
-            final String environmentAppConfig = credentials.getApnsEnvironment();
-            if ((ApnsEnvironment.DEVELOPMENT.getKey().equals(environmentAppConfig)) || configuration.isApnsUseDevelopment()) {
-                final ApnsClient apnsClientDevelopment = pushSendingWorker.prepareApnsClient(credentials, ApnsEnvironment.DEVELOPMENT);
-                pushClient.setApnsClientDevelopment(apnsClientDevelopment);
+            try {
+                final ApnsClient apnsClientProduction = pushSendingWorker.prepareApnsClient(credentials, ApnsEnvironment.PRODUCTION);
+                final String environmentAppConfig = credentials.getApnsEnvironment();
+                if ((ApnsEnvironment.DEVELOPMENT.getKey().equals(environmentAppConfig)) || configuration.isApnsUseDevelopment()) {
+                    final ApnsClient apnsClientDevelopment = pushSendingWorker.prepareApnsClient(credentials, ApnsEnvironment.DEVELOPMENT);
+                    pushClient.setApnsClientDevelopment(apnsClientDevelopment);
+                }
+                pushClient.setApnsClientProduction(apnsClientProduction);
+            } catch (PushServerException | RuntimeException e) {
+                logger.error("Unable to create the APNs client for app: {}, reason: {}", credentials.getAppId(), e.getMessage(), e);
             }
         }
 
         if (credentials.getFcmPrivateKey() != null) {
-            final FcmClient fcmClient = pushSendingWorker.prepareFcmClient(credentials);
-            pushClient.setFcmClient(fcmClient);
+            try {
+                pushClient.setFcmClient(pushSendingWorker.prepareFcmClient(credentials));
+            } catch (PushServerException | RuntimeException e) {
+                logger.error("Unable to create the FCM client for app: {}, reason: {}", credentials.getAppId(), e.getMessage(), e);
+            }
         }
 
         if (credentials.getHmsClientId() != null) {
-            final HmsClient hmsClient = pushSendingWorker.prepareHmsClient(credentials);
-            pushClient.setHmsClient(hmsClient);
+            try {
+                pushClient.setHmsClient(pushSendingWorker.prepareHmsClient(credentials));
+            } catch (RuntimeException e) {
+                logger.error("Unable to create the HMS client for app: {}, reason: {}", credentials.getAppId(), e.getMessage(), e);
+            }
         }
 
         return pushClient;
