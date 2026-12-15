@@ -49,7 +49,8 @@ public class AppRelatedPushClientCacheLoader implements CacheLoader<String, AppR
 
     /**
      * Smartly reload {@link AppRelatedPushClient}.
-     * Fetch {@link AppCredentialsEntity#getTimestampLastUpdated()} and reload only if the value differs from the value store in the cache.
+     * Fetch {@link AppCredentialsEntity#getTimestampLastUpdated()} and reload only if the value differs from the value store in the cache
+     * or if a client of a configured provider is missing in the cache.
      * <p>
      * {@inheritDoc}
      */
@@ -63,13 +64,24 @@ public class AppRelatedPushClientCacheLoader implements CacheLoader<String, AppR
 
         final LocalDateTime lastUpdatedInDb = credentials.getTimestampLastUpdated();
         final LocalDateTime lastUpdatedInCache = oldAppRelatedPushClient.getAppCredentials().getTimestampLastUpdated();
-        if (Objects.equals(lastUpdatedInCache, lastUpdatedInDb)) {
+        if (Objects.equals(lastUpdatedInCache, lastUpdatedInDb) && isComplete(oldAppRelatedPushClient)) {
             logger.debug("LastUpdated is same for app: {}", appId);
             return oldAppRelatedPushClient;
         }
 
-        logger.debug("LastUpdated differs for app: {}", appId);
+        logger.debug("LastUpdated differs or a client is missing for app: {}", appId);
         return createPushClient(credentials);
+    }
+
+    /**
+     * Check that a client exists for every configured provider. A client is missing when its initialization failed,
+     * e.g. due to a temporary network issue, and the initialization needs to be retried.
+     */
+    private static boolean isComplete(final AppRelatedPushClient pushClient) {
+        final AppCredentialsEntity credentials = pushClient.getAppCredentials();
+        return (credentials.getApnsPrivateKey() == null || pushClient.getApnsClientProduction() != null)
+                && (credentials.getFcmPrivateKey() == null || pushClient.getFcmClient() != null)
+                && (credentials.getHmsClientId() == null || pushClient.getHmsClient() != null);
     }
 
     @Override

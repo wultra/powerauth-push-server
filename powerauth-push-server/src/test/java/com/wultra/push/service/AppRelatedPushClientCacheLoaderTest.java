@@ -27,10 +27,12 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -75,6 +77,38 @@ class AppRelatedPushClientCacheLoaderTest {
         assertNull(result.getApnsClientProduction());
         assertNull(result.getApnsClientDevelopment());
         assertNotNull(result.getFcmClient());
+    }
+
+    @Test
+    void testReload_fcmClientMissingAndCredentialsUnchanged_fcmClientCreated() throws Exception {
+        final AppCredentialsEntity credentials = new AppCredentialsEntity();
+        credentials.setAppId(APP_ID);
+        credentials.setFcmPrivateKey("key".getBytes());
+        credentials.setTimestampLastUpdated(LocalDateTime.now());
+        final AppRelatedPushClient cached = new AppRelatedPushClient();
+        cached.setAppCredentials(credentials);
+        when(appCredentialsRepository.findFirstByAppId(APP_ID)).thenReturn(Optional.of(credentials));
+        when(pushSendingWorker.prepareFcmClient(credentials)).thenReturn(fcmClient);
+
+        final AppRelatedPushClient result = tested.reload(APP_ID, cached);
+
+        assertNotNull(result.getFcmClient());
+    }
+
+    @Test
+    void testReload_allClientsPresentAndCredentialsUnchanged_cachedClientKept() throws Exception {
+        final AppCredentialsEntity credentials = new AppCredentialsEntity();
+        credentials.setAppId(APP_ID);
+        credentials.setFcmPrivateKey("key".getBytes());
+        credentials.setTimestampLastUpdated(LocalDateTime.now());
+        final AppRelatedPushClient cached = new AppRelatedPushClient();
+        cached.setAppCredentials(credentials);
+        cached.setFcmClient(fcmClient);
+        when(appCredentialsRepository.findFirstByAppId(APP_ID)).thenReturn(Optional.of(credentials));
+
+        final AppRelatedPushClient result = tested.reload(APP_ID, cached);
+
+        assertSame(cached, result);
     }
 
 }
