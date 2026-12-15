@@ -38,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -230,23 +231,25 @@ class PushSendingWorkerTest {
         verify(callback).didFinishSendingMessage(PushSendingCallback.Result.FAILED_DELETE, "UNREGISTERED");
     }
 
-    @Test
-    void testSendMessageToFcmRegistrationTokenTarget() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"dummyToken", "fKs8a1Qs-0abcdefghij12:APA91bHun4MxP5egoKMwt2KZFBaFUH-1RYqx", "cY2FtTMGShOo4V0ZmYzmcM"})
+    void testSendMessageToFcmRegistrationTokenTarget(final String pushToken) throws Exception {
         when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.REGISTRATION_TOKEN);
 
-        final JsonNode message = sendAndCaptureMessage("dummyToken");
+        final JsonNode message = sendAndCaptureMessage(pushToken);
 
-        assertEquals("dummyToken", message.path("token").asString());
+        assertEquals(pushToken, message.path("token").asString());
         assertFalse(message.has("fid"));
     }
 
-    @Test
-    void testSendMessageToFcmFidTarget() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"dummyToken", "fKs8a1Qs-0abcdefghij12"})
+    void testSendMessageToFcmFidTarget(final String pushToken) throws Exception {
         when(fcmClient.getRegistrationType()).thenReturn(FcmRegistrationType.FID);
 
-        final JsonNode message = sendAndCaptureMessage("dummyFid");
+        final JsonNode message = sendAndCaptureMessage(pushToken);
 
-        assertEquals("dummyFid", message.path("fid").asString());
+        assertEquals(pushToken, message.path("fid").asString());
         assertFalse(message.has("token"));
     }
 

@@ -53,6 +53,7 @@ import java.util.*;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -68,7 +69,7 @@ class PushServerMultipleActivationsTests {
 
     private static final String MOCK_PUSH_TOKEN = "1234567890987654321234567890";
     private static final String MOCK_PUSH_TOKEN_2 = "9876543212345678901234567890";
-    private static final String PRE_CUTOVER_TOKEN = "pre-cutover-registration-token";
+    private static final String LEGACY_TOKEN = "legacy-registration-token:APA91bExample";
     private static final String MOCK_FID = "cY2FtTMGShOo4V0ZmYzmcM";
 
     @Autowired
@@ -119,37 +120,65 @@ class PushServerMultipleActivationsTests {
 
     @ParameterizedTest
     @EnumSource(RegistrationEndpoint.class)
-    void sendFidAfterFcmCutoverTest(final RegistrationEndpoint endpoint) throws Exception {
+    void sendMixedFcmRegistrationsAndSwitchToFidTest(final RegistrationEndpoint endpoint) throws Exception {
         final String appId = powerAuthTestClient.getApplicationId();
         try {
-            registerFcmDevice(endpoint, PRE_CUTOVER_TOKEN);
+            registerFcmDevice(endpoint, LEGACY_TOKEN);
+            sendPushMessage(endpoint);
+
+            registerFcmDevice(endpoint, MOCK_FID);
+            sendPushMessage(endpoint);
+
             updateFcmRegistrationType(FcmRegistrationType.FID);
             registerFcmDevice(endpoint, MOCK_FID);
-
-            final PushMessageBody body = new PushMessageBody();
-            body.setTitle("FCM cutover");
-            final PushMessage pushMessage = new PushMessage();
-            pushMessage.setBody(body);
-            pushMessage.setUserId(PushServerTestClientFactory.TEST_USER_ID);
-            pushMessage.setActivationId(switch (endpoint) {
-                case SINGLE -> powerAuthTestClient.getActivationId();
-                case MULTIPLE -> powerAuthTestClient.getActivationId2();
-            });
-
-            final var response = pushServerClient.sendPushMessage(appId, Mode.SYNCHRONOUS, pushMessage);
-            assertEquals("OK", response.getStatus());
-            assertEquals(1, response.getResponseObject().getFcm().getSent());
+            sendPushMessage(endpoint);
 
             final ArgumentCaptor<JsonNode> request = ArgumentCaptor.captor();
-            verify(mockFcmPushMessageController).testSendMessage(request.capture());
-            final JsonNode message = request.getValue().path("message");
-            assertEquals(MOCK_FID, message.path("fid").asString());
-            assertFalse(message.has("token"));
+            verify(mockFcmPushMessageController, times(3)).testSendMessage(request.capture());
+            final JsonNode legacyMessage = request.getAllValues().get(0).path("message");
+            assertEquals(LEGACY_TOKEN, legacyMessage.path("token").asString());
+            assertFalse(legacyMessage.has("fid"));
+            final JsonNode transitionalMessage = request.getAllValues().get(1).path("message");
+            assertEquals(MOCK_FID, transitionalMessage.path("token").asString());
+            assertFalse(transitionalMessage.has("fid"));
+            final JsonNode fidMessage = request.getAllValues().get(2).path("message");
+            assertEquals(MOCK_FID, fidMessage.path("fid").asString());
+            assertFalse(fidMessage.has("token"));
         } finally {
             updateFcmRegistrationType(FcmRegistrationType.REGISTRATION_TOKEN);
-            pushServerClient.deleteDevice(appId, PRE_CUTOVER_TOKEN);
+            pushServerClient.deleteDevice(appId, LEGACY_TOKEN);
             pushServerClient.deleteDevice(appId, MOCK_FID);
         }
+    }
+
+    private void updateFcmRegistrationType(final FcmRegistrationType registrationType) throws Exception {
+        final String appId = powerAuthTestClient.getApplicationId();
+        final UpdateFcmRequest request = UpdateFcmRequest.builder()
+                .appId(appId)
+                .projectId("test-project")
+                .privateKeyBase64(Base64.getEncoder().encodeToString(new byte[128]))
+                .registrationType(registrationType)
+                .build();
+        assertEquals("OK", pushServerClient.updateFcm(request).getStatus());
+        // Wait for the asynchronous refresh before clearing the cache to simulate a restart.
+        appRelatedPushClientCache.refresh(appId).get(10, TimeUnit.SECONDS);
+        appRelatedPushClientCache.invalidate(appId);
+    }
+
+    private void sendPushMessage(final RegistrationEndpoint endpoint) throws PushServerClientException {
+        final PushMessageBody body = new PushMessageBody();
+        body.setTitle("FCM migration");
+        final PushMessage pushMessage = new PushMessage();
+        pushMessage.setBody(body);
+        pushMessage.setUserId(PushServerTestClientFactory.TEST_USER_ID);
+        pushMessage.setActivationId(switch (endpoint) {
+            case SINGLE -> powerAuthTestClient.getActivationId();
+            case MULTIPLE -> powerAuthTestClient.getActivationId2();
+        });
+
+        final var response = pushServerClient.sendPushMessage(powerAuthTestClient.getApplicationId(), Mode.SYNCHRONOUS, pushMessage);
+        assertEquals("OK", response.getStatus());
+        assertEquals(1, response.getResponseObject().getFcm().getSent());
     }
 
     private void registerFcmDevice(final RegistrationEndpoint endpoint, final String token) throws PushServerClientException {
@@ -170,20 +199,6 @@ class PushServerMultipleActivationsTests {
                     .build());
         };
         assertTrue(registered);
-    }
-
-    private void updateFcmRegistrationType(final FcmRegistrationType registrationType) throws Exception {
-        final String appId = powerAuthTestClient.getApplicationId();
-        final UpdateFcmRequest request = UpdateFcmRequest.builder()
-                .appId(appId)
-                .projectId("test-project")
-                .privateKeyBase64(Base64.getEncoder().encodeToString(new byte[128]))
-                .registrationType(registrationType)
-                .build();
-        assertEquals("OK", pushServerClient.updateFcm(request).getStatus());
-        // Wait for the asynchronous refresh before clearing the cache to simulate a restart.
-        appRelatedPushClientCache.refresh(appId).get(10, TimeUnit.SECONDS);
-        appRelatedPushClientCache.invalidate(appId);
     }
 
     private enum RegistrationEndpoint {

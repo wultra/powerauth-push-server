@@ -256,14 +256,16 @@ public class PushSendingWorker {
     }
 
     /**
-     * Set the FCM message target field according to the application registration type.
-     * Exactly one target field is set, there is no fallback to the other one.
+     * Sets the FCM message target field according to the application registration type.
+     * The {@code token} field accepts both registration tokens and FIDs during the FCM transition period.
      *
      * @param messageBuilder FCM message builder.
-     * @param registrationType Type of FCM device identifier.
+     * @param registrationType Strategy for selecting the FCM message target.
      * @param pushToken Push token, either a registration token or a Firebase Installation ID.
+     * @see <a href="https://firebase.google.com/docs/cloud-messaging/migrate/tokens-to-fids">Migrate from registration tokens to FIDs</a>
+     * @see <a href="https://firebase.google.com/docs/reference/fcm/rest/v1/projects.messages#Message">FCM Message</a>
      */
-    // setToken is deprecated by firebase-admin in favor of setFid, but it is still required for applications using registration tokens
+    // setToken is deprecated, but supports mixed registration tokens and FIDs during migration.
     @SuppressWarnings("deprecation")
     private static void setFcmTarget(final Message.Builder messageBuilder, final FcmRegistrationType registrationType, final String pushToken) {
         switch (registrationType) {

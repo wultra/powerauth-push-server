@@ -120,28 +120,36 @@ You can encode the file using `base64` command on Mac. You can also use `Certuti
 base64 -i <in-file> -o <outfile>
 ```
 
-The optional `registrationType` with values `REGISTRATION_TOKEN` (default) or `FID` selects the type of FCM device identifier, see [FCM Registration Type](#fcm-registration-type).
+The optional `registrationType` with values `REGISTRATION_TOKEN` (default) or `FID` selects how FCM device identifiers are sent, see [FCM Registration Type](#fcm-registration-type).
 
 ### FCM Registration Type
 
 Firebase is replacing FCM registration tokens with Firebase Installation IDs (FID).
-Push Server supports both identifiers, but exactly one type per application, configured by `registrationType` in the [FCM configuration](#update-fcm-configuration):
+Mobile applications register both identifiers using the existing `token` property of the [device registration endpoints](./Push-Server-API.md#create-device).
+The FCM HTTP v1 API supports the legacy `token` field and the new `fid` field.
+Push Server selects the field according to `registrationType` in the [FCM configuration](#update-fcm-configuration):
 
-- `REGISTRATION_TOKEN` - device `token` values are FCM registration tokens, sent in the `token` field of FCM messages. This is the default.
-- `FID` - device `token` values are Firebase Installation IDs, sent in the `fid` field of FCM messages.
+- `REGISTRATION_TOKEN` - all identifiers are sent as `token`, including FIDs. This is the default.
+- `FID` - all identifiers are sent as `fid`.
 
-Push Server does not detect the identifier type, does not retry with the other type, and does not migrate or delete registrations when the configuration changes.
-Mixing both identifier types within one application is not supported.
+During the [FCM transition period](https://firebase.google.com/docs/cloud-messaging/migrate/tokens-to-fids), the legacy `token` field accepts both registration tokens and FIDs.
+The default `REGISTRATION_TOKEN` mode therefore allows old and new mobile application versions to run side by side, without inspecting the identifier format or switching the server configuration during the mobile rollout.
+Use the `FID` mode only when all supported versions of the application register FIDs.
+
 When the `registrationType` is omitted in the update request, the current setting is preserved.
 
-#### Switching an Application to FID
+#### Migrating an Application to FID
 
-Switching an application is a coordinated cutover. Registrations of the old type stop receiving notifications until the devices register anew.
-
-1. Upgrade Push Server, including the database migration. All applications stay in the `REGISTRATION_TOKEN` mode.
-2. Prepare a mobile application version that registers FIDs using the existing [device registration endpoints](./Push-Server-API.md#create-device), and make sure old application versions stop registering registration tokens.
-3. Pause sending push messages and campaigns for the application and wait until the messages being sent, including asynchronous ones, are finished.
-4. Switch the configuration:
+1. Upgrade Push Server, including the database migration. Existing applications default to `REGISTRATION_TOKEN`.
+2. Release a new mobile application version registering FIDs in the existing `token` property, while old versions keep registering FCM registration tokens. The new version requires:
+    - Firebase SDK supporting FID registration, e.g. Android `firebase-messaging` 25.1.0+, Apple `FirebaseMessaging` 12.16.0+, or Flutter `firebase_messaging` 17.0.0+.
+    - Enabled FID registration, i.e. `firebase_messaging_installation_id_enabled` set to `true` in the Android manifest and `FirebaseMessagingInstallationIdEnabled` set to `YES` in the iOS `Info.plist`.
+    - Registering the FID provided by the registration callback, e.g. `onRegistered`, instead of the registration token.
+3. When an application instance is upgraded, it registers its FID and Push Server continues sending messages to it in the `token` field.
+    No server-side configuration change is needed while registration tokens and FIDs coexist.
+    Registration tokens that are no longer valid are rejected by FCM with `UNREGISTERED` or `INVALID_ARGUMENT` errors and Push Server deletes the affected registrations, as it does for any invalid registration.
+    A registration that has been updated with a new identifier meanwhile is kept.
+4. When all supported application versions register FIDs and you are ready to stop using the legacy field, switch the application to the `FID` mode:
     ```sh
     curl --request PUT \
       --url http://localhost:8080/powerauth-push-server/admin/app/fcm \
@@ -154,38 +162,17 @@ Switching an application is a coordinated cutover. Registrations of the old type
       }
     }'
     ```
-    If you change the database directly, update `timestamp_last_updated` as well.
-5. Restart all Push Server nodes, e.g. by a rolling restart.
-    Push clients are cached and only the node handling the request refreshes its cache immediately.
-    Other nodes refresh the cache lazily: after `powerauth.push.service.clients.cache.refreshAfterWrite` elapses, the first access still uses the old client and only triggers the reload.
+    Remaining registration tokens are then rejected by FCM and deleted.
+
+    <!-- begin box warning -->
+    For a switch in either direction (`REGISTRATION_TOKEN` to `FID` or `FID` to `REGISTRATION_TOKEN`), pause push messages and campaigns for the application and wait for all in-flight sends, including asynchronous ones, to finish before updating the configuration.
+    After the update, restart every Push Server node, e.g. by a rolling restart, before resuming sends.
+    Push clients are cached and only the node handling the update refreshes its cache immediately.
+    Other nodes refresh asynchronously and lazily: after `powerauth.push.service.clients.cache.refreshAfterWrite` elapses, the first access can still use the old client while triggering a reload.
     Waiting for the refresh interval is therefore not sufficient.
-6. Optionally, clean up the old registrations manually, see below.
-7. Let the devices register FIDs and resume sending.
-
-Push messages sent to the old registration tokens after the switch fail.
-FCM reports such failures with `UNREGISTERED` or `INVALID_ARGUMENT` errors and Push Server deletes the affected registrations, as it does for any invalid registration.
-A registration that has been updated with a new identifier meanwhile is kept.
-There is no other automatic cleanup.
-
-Rollback to `REGISTRATION_TOKEN` is the same procedure in the opposite direction.
-
-#### Manual Cleanup of Old Registrations
-
-Run the cleanup after the configuration switch and before the devices start registering FIDs, otherwise you delete the new registrations as well.
-Restrict the cleanup to FCM registrations of the affected application; never delete registrations of other platforms or applications.
-Back up the data first.
-
-```sql
--- Preview the affected registrations
-SELECT COUNT(*) FROM push_device_registration
-WHERE app_id = (SELECT id FROM push_app_credentials WHERE app_id = 'mobile-app')
-  AND platform IN ('fcm', 'android');
-
--- Delete the affected registrations
-DELETE FROM push_device_registration
-WHERE app_id = (SELECT id FROM push_app_credentials WHERE app_id = 'mobile-app')
-  AND platform IN ('fcm', 'android');
-```
+    In particular, do not resume registration-token traffic after switching back to `REGISTRATION_TOKEN` until every node has restarted: a stale `FID` client can reject valid registration tokens and cause their registrations to be deleted.
+    <!-- end -->
+5. Follow the Firebase announcements about the deprecation of the `token` field of the FCM HTTP v1 API.
 
 ### Remove FCM Configuration
 
