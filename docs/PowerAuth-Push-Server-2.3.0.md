@@ -97,6 +97,6 @@ jdbc:postgresql://host:5432/db?sslmode=require
 
 URLs that already use `sslmode` are not affected.
 
-#### Microsoft SQL Server: `prepareMethod=none`
+#### Microsoft SQL Server: Direct Batch Execution
 
-This applies only if your JDBC URL sets `prepareMethod=none`; the default `prepexec` is not affected. With `prepareMethod=none`, `executeBatch()` now returns the real update counts instead of `1` for every successful entry, failures are reported as `BatchUpdateException` and batch entries returning a result set are rejected. Verify your batch operations if you use this setting.
+This applies if your JDBC URL sets `prepareMethod=none` or `scopeTempTablesToConnection` (when it selects direct execution); the default `prepexec` is not affected. With direct execution, `executeBatch()` now returns the real update counts instead of `1` for every successful entry, failures are reported as `BatchUpdateException` and batch entries returning a result set are rejected. Verify your batch operations if you use this setting.
