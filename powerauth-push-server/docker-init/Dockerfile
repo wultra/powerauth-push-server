@@ -1,3 +1,3 @@
-FROM ghcr.io/wultra/wultra-base-images:jre-semeru-25-liquibase-4_7@sha256:6963408bef07b7d5f1ec6ebab97dab6c8fce071a0f9fa8235ee1a9b5ad2f035e
+FROM ghcr.io/wultra/wultra-base-images:jre-semeru-25-liquibase-4_10@sha256:67b846898ef6964c62d8abc4bbfdb1fb6a90bf4435f0812d50e1c9d3900a1ada
 
 COPY docs/db/changelog/changesets/powerauth-push-server $LB_HOME/db/changelog/
